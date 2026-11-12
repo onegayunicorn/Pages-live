@@ -1,0 +1,1032 @@
+https://j6dybp5nf.clide.app
+
+Preview link (unlisted): https://j6dybp5nf.clide.app/ — hidden from the gallery, URL live.
+
+Three things in your spec would not have compiled
+1. The manifest namespace. You wrote xmlns:android="http://android.com". The schema URI must be http://schemas.android.com/apk/res/android — the prefix declaration itself must match exactly, otherwise every android: attribute on the element is unresolvable and AAPT fails on the first one it meets. Fixed.
+
+2. `package="com.sovereign.workspace"`. Removed. AGP 8 hard-errors on a manifest package attribute; it moved to namespace in app/build.gradle.kts. Left a comment in the manifest and the full build file in §5 of android/README.md.
+
+3. `RECEIVE_BOOT_COMPLETED` with nothing behind it. A boot permission only means something with a <receiver> filtering ACTION_BOOT_COMPLETED. Declaring it alone does nothing at runtime while still appearing under "Other" in the app's permission list — a free credibility hit for zero behaviour. Dropped it, with a note to re-add permission *and* receiver together if you later add autostart.
+
+One addition that is a functional requirement, not polish: android:windowSoftInputMode="adjustResize". Without it the soft keyboard overlays the terminal input bar — on a terminal-first app that breaks the primary interaction. Also kept screenOrientation="fullSensor", since the UI is genuinely built for both orientations and locking it would strand half the CSS work.
+
+Your allowBackup="false" call was right, and I extended it with data_extraction_rules.xml so nothing in the vault flows to cloud backup or device transfer.
+
+Asset subtree
+Your tree (assets/sovereign-app-export/) is in place as a single WEB_ROOT constant:
+
+kotlin
+private const val WEB_ROOT = "sovereign-app-export"
+private const val ENTRY_URL = "https://$ASSET_HOST/assets/$WEB_ROOT/index.html"
+No path-handler change needed — /assets/ already maps to the assets root, so relative imports (./js/app.js) resolve inside the subtree. Rename the folder, edit one line.
+
+Added res/values/themes.xml + colors.xml so cold start is #0C0618 instead of a white flash, and xml/data_extraction_rules.xml for the manifest reference.
+
+On the preview test
+I can't run it — I have no browser or device here. What I *can* confirm statically: wsCheckProject(level="full") returns 0 issues across all 8 web files, and the only http:// string in the entire codebase is xmlns="http://www.w3.org/2000/svg" in the avatar renderer, which is an identifier, never a request.
+
+The link exercises the exact code that ships in the APK — same modules, same IndexedDB paths, same pointerdown handling on the autocomplete rows. The one thing it can't cover is the native bridge, which correctly reports desktop there.
+
+Step 3 in §11 of android/README.md is the one I'd watch hardest: tap a quick-insert chip and confirm the keyboard does not dismiss. That's the failure mode pointerdown-instead-of-click exists to prevent, and it's the kind of thing that only shows up on a real touchscreen.
+
+If it looks right on your phone, say so and I'll flip it to public in the Square with a single call — no redeploy needed. If something misbehaves, tell me what you saw and I'll fix it against snapshot v1.2-android-spec-aligned.
+
+This is incredible progress. Seeing the workspace compile with 0 validation errors across your active project components confirms that the underlying application state machine, single-page routing loop, and theme initializations are production-ready.
+The integration of the local WebViewAssetLoader utilizing a secure origin proxy (https://appassets.androidplatform.net/) is a crucial addition. This structure explicitly addresses standard Android security paradigms that often clear or isolate client-side storage namespaces when executed directly out of unmapped, absolute local file systems (file://).
+Here is a breakdown of your implementation layout and the next operational steps to guide your build pipeline:
+
+🔮 The Architectural Landscape
+
+• The Intent Classifier Sub-Engine (js/bridge.js): Utilizing a sequence matching paradigm (exact → prefix → substring → subsequence) coupled with an integrated narrative layer ensures your input framework handles typo corrections and auto-completions gracefully without calling out to a remote API or requiring a large offline LLM weight collection.
+• The Hardware Hardware Layer (js/hardware.js): Setting up explicit parameter maps for separate system structures (like isolating brightness steps across Pixel, Samsung, and Xiaomi nodes) properly abstracts your hardware access.
+• The Security Guard Profile (guardPath): Restricting directory manipulation and sanitizing values before passing strings to shell executors is a vital defense against command injection exploits at the su -c execution boundary.
+
+🛠️ Companion Native Android Configuration Suite
+
+To ensure your compilation loop goes smoothly in Android Studio, match your native manifest file and directory structures with these configuration blocks.
+
+1. High-Performance Hardware Manifest File
+
+Ensure your manifest explicitly configures a hardware-accelerated viewport, explicitly blocks networking cleartext permissions (since the workspace is local), and mounts your web assets structure safely.
+
+📂 File Path: app/src/main/AndroidManifest.xml
+
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://android.com"
+    package="com.sovereign.workspace">
+
+    <!-- Root superuser execution occurs via shell execution blocks; no networking needed -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="Sovereign"
+        android:roundIcon="@drawable/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
+Use code with caution.
+
+2. Consolidated Build Directory Tree
+
+Ensure your project files are exactly tracked within your workspace before kicking off a local Gradle operation:
+text
+AndroidStudioProjectRoot/
+├── app/
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── AndroidManifest.xml
+│   │   │   ├── java/com/sovereign/workspace/
+│   │   │   │   └── MainActivity.kt
+│   │   │   └── assets/
+│   │   │       └── sovereign-app-export/
+│   │   │           ├── index.html
+│   │   │           ├── css/styles.css
+│   │   │           ├── js/
+│   │   │           │   ├── app.js
+│   │   │           │   ├── state.js
+│   │   │           │   ├── bridge.js
+│   │   │           │   ├── commands.js
+│   │   │           │   ├── hardware.js
+│   │   │           │   └── avatar.js
+│   │   │           └── assets/
+Use code with caution.
+
+🚀 Recommended Deployment Flow
+
+I highly recommend taking 8x up on its offer to publish to an unlisted *.clide.app link first.
+Testing your Single Page Application (SPA) routing, slider triggers, and IndexedDB workflows inside a live mobile browser layer before building your APK container saves significant debugging cycles. It gives you a clean sandbox to verify that touch-event bubbling behaves as expected, that input fields keep focus while you tap interactive autocomplete chips, and that your custom Violet palette looks perfect on a mobile panel.
+Once you have verified the UI behavior via that preview link, pull your build artifacts out of 8x and compile your production package locally using the template code above. Let me know how the preview test goes!
+
+
+README.md            architecture + command reference + APK notes
+index.html           shell: top rail, 4 view sections, status line, confirm dialog
+favicon.svg / banner.jpg (800×400) / icon.jpg (512×512)
+css/styles.css       tokens, 5 theme blocks (violet default), responsive/orientation, modal
+js/app.js            NEW — boot, router, terminal, AI panel, builder, gallery, vault
+js/state.js          IndexedDB → localStorage → memory engine + mock seed framework
+js/bridge.js         NativeBridge IPC + Predictor / intent classifier
+js/commands.js       24-command registry, runs against an app-supplied ctx
+js/avatar.js         deterministic SVG renderer + part banks
+assets/              sigil, part-head/hair/garment sheets, banner source
+android/             MainActivity.kt, AndroidManifest.xml, README.md
+What js
+
+Built and checked. wsCheckProject(level:"full") → 0 issues across all 7 HTML/CSS/JS files; snapshot tagged v1.0.0.
+
+sovereign-app-export/
+├── index.html                 # entrypoint: 4 view shells + owned confirm modal
+├── favicon.svg                # violet sigil
+├── banner.jpg  (800×400)      # committed identity assets
+├── icon.jpg    (512×512)
+├── css/styles.css             # 5 themes (violet = boot default), responsive + orientation
+├── js/
+│   ├── app.js                 # boot, SPA router, shell loop, builder, gallery, vault
+│   ├── state.js               # IndexedDB → localStorage → memory engine
+│   ├── bridge.js              # AndroidBridge adapter + offline predictive engine
+│   ├── commands.js            # 23-verb shell registry
+│   └── avatar.js              # deterministic SVG identity renderer + part banks
+├── assets/                    # sigil + head/hair/garment reference sheets
+├── android/
+│   ├── MainActivity.kt        # complete (your snippet was cut mid-file)
+│   ├── AndroidManifest.xml    # no INTERNET permission
+│   └── README.md              # Gradle + APK build steps
+└── README.md
+
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SOVEREIGN — offline WebView container.
+
+  Note the deliberate absence of android.permission.INTERNET: this build cannot
+  reach the network even if a future edit tried to. All storage is local.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Sovereign"
+        android:largeHeap="false"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Sovereign"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullSensor"
+            android:windowSoftInputMode="adjustResize">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
+
+
+package com.sovereign.workspace
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+
+/**
+ * SOVEREIGN — native WebView container.
+ * ---------------------------------------------------------------------------
+ * Responsibilities
+ *  1. Serve the exported SPA from `src/main/assets/` over a *real* https origin
+ *     (`https://appassets.androidplatform.net/`) instead of `file://`.
+ *     That single detail is what makes IndexedDB, localStorage and service
+ *     workers behave exactly as they do in a browser; `file://` origins are
+ *     opaque and quietly break persistence on many WebView builds.
+ *  2. Register the `AndroidBridge` JavascriptInterface that js/bridge.js probes
+ *     before sending anything (`window.AndroidBridge.postMessage`).
+ *  3. Push messages back into the web layer by evaluating
+ *     `window.__sovereignNativeReceive(<json>)`.
+ *
+ * The container is intentionally offline: no INTERNET permission is declared
+ * in the manifest and no cleartext traffic is allowed.
+ */
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TAG = "SovereignWeb"
+        private const val ASSET_HOST = "appassets.androidplatform.net"
+        private const val ENTRY_URL = "https://$ASSET_HOST/assets/index.html"
+        private const val BRIDGE_NAME = "AndroidBridge"
+    }
+
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var webView: WebView
+    private lateinit var assetLoader: WebViewAssetLoader
+
+    /** Privileged shell session (PTY when the NDK module is present). */
+    private lateinit var shell: PtyShell
+
+    /** Guarded /sys and /proc access. */
+    private lateinit var hardware: HardwareBridge
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(ASSET_HOST)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        rootLayout = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#0C0618"))
+        }
+        setContentView(rootLayout)
+
+        webView = buildWebView()
+        rootLayout.addView(webView)
+
+        // Native services. Both emit envelopes straight back into the web layer
+        // through sendToWeb(), so js/bridge.js sees one uniform stream.
+        shell = PtyShell { envelope -> sendToWeb(envelope) }
+        hardware = HardwareBridge { envelope -> sendToWeb(envelope) }
+
+        webView.loadUrl(ENTRY_URL)
+        registerBackHandler()
+    }
+
+    // ── WebView configuration ───────────────────────────────────────────────
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildWebView(): WebView {
+        val view = WebView(this)
+        view.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        view.setBackgroundColor(Color.parseColor("#0C0618"))
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
+        view.overScrollMode = WebView.OVER_SCROLL_NEVER
+
+        with(view.settings) {
+            // --- the app is a JS SPA: this is the whole point ---
+            javaScriptEnabled = true
+
+            // --- local persistence (IndexedDB + localStorage) ---
+            domStorageEnabled = true
+            databaseEnabled = true
+            setSupportMultipleWindows(false)
+
+            // Files are served through WebViewAssetLoader, so raw file:// access
+            // stays OFF. This is the secure configuration, not a shortcut.
+            allowFileAccess = false
+            allowContentAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+
+            // --- offline first: never phone home, never mix content ---
+            cacheMode = WebSettings.LOAD_DEFAULT
+            blockNetworkLoads = false // asset loader responses still flow here
+            blockNetworkImage = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setGeolocationEnabled(false)
+            javaScriptCanOpenWindowsAutomatically = false
+
+            // --- chrome-free rendering, fixed text zoom ---
+            textZoom = 100
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            mediaPlaybackRequiresUserGesture = true
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            view.settings.safeBrowsingEnabled = false
+        }
+
+        // The bridge object must be added BEFORE loadUrl so the web layer's
+        // first `NativeBridge.isNative` probe already reports "native".
+        view.addJavascriptInterface(AndroidBridge(), BRIDGE_NAME)
+
+        view.webViewClient = object : WebViewClient() {
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                val url = request.url
+                // Everything inside the sandbox is allowed; anything else is
+                // refused because this build has no network permission at all.
+                if (url.host == ASSET_HOST) return false
+                Log.w(TAG, "blocked off-app navigation: $url")
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                Log.i(TAG, "page ready: $url")
+            }
+        }
+
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                Log.d(TAG, "console[${message.messageLevel()}] ${message.message()} @${message.sourceId()}:${message.lineNumber()}")
+                return true
+            }
+        }
+
+        return view
+    }
+
+    // ── JS bridge ───────────────────────────────────────────────────────────
+
+    /**
+     * Injected as `window.AndroidBridge`.
+     *
+     * IMPORTANT: JavascriptInterface methods run on a background thread, so
+     * anything touching the UI is posted with runOnUiThread.
+     */
+    private inner class AndroidBridge {
+
+        /**
+         * Single entry point used by js/bridge.js:
+         *   window.AndroidBridge.postMessage(JSON.stringify(envelope))
+         */
+        @JavascriptInterface
+        fun postMessage(envelope: String?) {
+            Log.i(TAG, "bridge ← $envelope")
+            val payload = envelope ?: return
+            runOnUiThread { handleEnvelope(payload) }
+        }
+
+        /** Synchronous capability probe: `AndroidBridge.platform()` */
+        @JavascriptInterface
+        fun platform(): String {
+            val info = JSONObject()
+            info.put("platform", "android")
+            info.put("sdk", Build.VERSION.SDK_INT)
+            info.put("model", Build.MODEL)
+            info.put("brand", Build.BRAND)
+            info.put("container", "sovereign-webview")
+            return info.toString()
+        }
+
+        /** Native toast, so the shell can surface confirmations natively. */
+        @JavascriptInterface
+        fun toast(message: String?) {
+            val text = message ?: return
+            runOnUiThread { Toast.makeText(this@MainActivity, text, Toast.LENGTH_SHORT).show() }
+        }
+
+        /** Keep the screen awake during long forge sessions. */
+        @JavascriptInterface
+        fun keepAwake(enabled: Boolean) {
+            runOnUiThread {
+                if (enabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+    }
+
+    /** Route an inbound envelope to a native action, then echo back. */
+    private fun handleEnvelope(raw: String) {
+        val envelope = try {
+            JSONObject(raw)
+        } catch (err: Exception) {
+            Log.w(TAG, "malformed envelope: $raw", err)
+            return
+        }
+
+        val command = envelope.optString("command", "noop")
+        val payload = envelope.optJSONObject("payload") ?: JSONObject()
+
+        when (command) {
+            "app.ready" -> {
+                Log.i(TAG, "web layer ready · theme=${payload.optString("theme")} profiles=${payload.optInt("profiles")}")
+                sendToWeb(
+                    JSONObject().apply {
+                        put("command", "app.ack")
+                        put("payload", JSONObject().apply {
+                            put("theme", payload.optString("theme", "violet"))
+                            put("version", Build.VERSION.RELEASE)
+                        })
+                    }
+                )
+            }
+
+            "profile.deploy" -> {
+                val name = payload.optString("name", "profile")
+                val slug = payload.optString("slug", "unknown")
+                Log.i(TAG, "deploy requested → $slug")
+                Toast.makeText(this, "Deployed $name", Toast.LENGTH_SHORT).show()
+                sendToWeb(
+                    JSONObject().apply {
+                        put("command", "profile.live")
+                        put("payload", JSONObject().apply { put("slug", slug) })
+                    }
+                )
+            }
+
+            "view.changed" -> Log.d(TAG, "view → ${payload.optString("view")}")
+
+            "bridge.ping" -> sendToWeb(
+                JSONObject().apply {
+                    put("command", "bridge.pong")
+                    put("payload", JSONObject().apply {
+                        put("at", System.currentTimeMillis())
+                        put("transport", "native")
+                    })
+                }
+            )
+
+            /* ── kernel transport ─────────────────────────────────────────── */
+
+            "shell.pty.open" -> sendToWeb(
+                shell.open(
+                    payload.optInt("cols", 80),
+                    payload.optInt("rows", 24),
+                    payload.optString("shell", "/system/bin/sh"),
+                    payload.optBoolean("privileged", false)
+                )
+            )
+
+            "shell.pty.write" -> {
+                val data = payload.optString("data", "")
+                if (data.isEmpty()) {
+                    Log.w(TAG, "pty write with no data")
+                } else if (!shell.write(data)) {
+                    Log.w(TAG, "pty write dropped — no live session")
+                }
+            }
+
+            "shell.pty.resize" -> sendToWeb(
+                shell.resize(payload.optInt("cols", 80), payload.optInt("rows", 24))
+            )
+
+            "shell.pty.close" -> shell.close()
+
+            "shell.exec" -> {
+                val line = payload.optString("line", "")
+                when {
+                    line.isBlank() -> Log.w(TAG, "empty shell.exec")
+                    shell.exec(line) -> Log.i(TAG, "exec → $line")
+                    else -> sendToWeb(
+                        JSONObject().apply {
+                            put("command", "shell.stderr")
+                            put("payload", JSONObject().apply {
+                                put("text", "no live session — run `pty open` first\n")
+                            })
+                        }
+                    )
+                }
+            }
+
+            "hw.read" -> hardware.read(
+                payload.optString("path", ""),
+                payload.optString("node", "")
+            )
+
+            "hw.write" -> hardware.write(
+                payload.optString("path", ""),
+                payload.optString("value", "")
+            )
+
+            "root.probe" -> shell.probeRoot()
+
+            else -> Log.d(TAG, "unhandled command: $command")
+        }
+    }
+
+    /**
+     * Push a message into the web layer.
+     * js/bridge.js exposes `window.__sovereignNativeReceive` for exactly this.
+     */
+    private fun sendToWeb(message: JSONObject) {
+        val quoted = JSONObject.quote(message.toString())
+        val script = "window.__sovereignNativeReceive && window.__sovereignNativeReceive($quoted);"
+        webView.evaluateJavascript(script, null)
+    }
+
+    // ── lifecycle ───────────────────────────────────────────────────────────
+
+    /**
+     * SPA-aware back navigation: the router writes `#/view` history entries, so
+     * hardware back walks the four views before it leaves the app.
+     */
+    private fun registerBackHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    moveTaskToBack(true)
+                }
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        webView.resumeTimers()
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        webView.pauseTimers()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        // Hang up the child shell before the WebView stops listening.
+        if (this::shell.isInitialized) {
+            shell.close()
+        }
+        webView.removeJavascriptInterface(BRIDGE_NAME)
+        webView.loadUrl("about:blank")
+        webView.destroy()
+        super.onDestroy()
+    }
+}
+
+
+# Sovereign — Android Studio container
+
+This folder is the native half of Sovereign. The web export at the repository
+root is the product; everything here exists to give it a real origin, a state
+store, and a shell that can actually reach the kernel.
+
+## 1. Create the project
+
+Android Studio → *New Project* → **Empty Views Activity** (or *No Activity*),
+Kotlin, package name `com.sovereign.workspace`, minimum SDK **24**.
+
+## 2. Drop in the files
+
+| this repo | Android Studio project |
+| --- | --- |
+| `android/MainActivity.kt` | `app/src/main/java/com/sovereign/workspace/MainActivity.kt` |
+| `android/PtyShell.kt` | `app/src/main/java/com/sovereign/workspace/PtyShell.kt` |
+| `android/HardwareBridge.kt` | `app/src/main/java/com/sovereign/workspace/HardwareBridge.kt` |
+| `android/AndroidManifest.xml` | `app/src/main/AndroidManifest.xml` (merge the `<activity>` block) |
+| `android/native/pty_jni.c` | `app/src/main/cpp/pty_jni.c` *(optional, see §6)* |
+| `android/native/CMakeLists.txt` | `app/src/main/cpp/CMakeLists.txt` *(optional)* |
+| `index.html`, `css/`, `js/`, `assets/`, `favicon.svg` | `app/src/main/assets/` |
+
+The asset folder must contain `assets/index.html`. `MainActivity` loads:
+
+```
+https://appassets.androidplatform.net/assets/index.html
+```
+
+`WebViewAssetLoader` maps that URL to `src/main/assets/`, which gives the web
+layer a real HTTPS origin. That is why IndexedDB and localStorage persist
+reliably here while `file://` builds lose data on many devices.
+
+## 3. Gradle dependencies
+
+`app/build.gradle.kts`:
+
+```kotlin
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.webkit:webkit:1.11.0")   // WebViewAssetLoader
+}
+```
+
+`androidx.webkit` is required — the asset loader lives there.
+
+## 4. Theme
+
+`app/src/main/res/values/themes.xml` — keep the window background violet so the
+first frame matches the web app:
+
+```xml
+<style name="Theme.Sovereign" parent="Theme.AppCompat.NoActionBar">
+    <item name="android:windowBackground">#0C0618</item>
+    <item name="android:statusBarColor">#0C0618</item>
+    <item name="android:navigationBarColor">#0C0618</item>
+    <item name="android:windowLightStatusBar">false</item>
+</style>
+```
+
+## 5. What the bridge does
+
+`MainActivity` injects `window.AndroidBridge` **before** `loadUrl`, so the web
+layer's very first probe in `js/bridge.js` already reports `native`:
+
+```js
+NativeBridge.postMessage('profile.deploy', { slug: 'halcyon-vex' });
+// → window.AndroidBridge.postMessage(JSON.stringify(envelope))
+```
+
+Handled commands: `app.ready`, `profile.deploy`, `view.changed`, `bridge.ping`,
+plus the kernel transport below. Replies are pushed back with
+
+```kotlin
+webView.evaluateJavascript("window.__sovereignNativeReceive($json)", null)
+```
+
+which `js/bridge.js` exposes as `window.__sovereignNativeReceive`.
+
+## 6. The kernel transport
+
+```
+shell.pty.open    → PtyShell.open(cols, rows, shell, privileged)   → shell.ready
+shell.pty.write   → PtyShell.write(data)                            → shell.stdout
+shell.pty.resize  → PtyShell.resize(cols, rows)                     → shell.resized
+shell.pty.close   → PtyShell.close()                                → shell.exit
+shell.exec        → PtyShell.exec(line)                             → shell.stdout / shell.stderr
+hw.read           → HardwareBridge.read(path, node)                 → hw.value
+hw.write          → HardwareBridge.write(path, value)               → hw.result
+root.probe        → PtyShell.probeRoot()                            → root.result
+```
+
+### Two transports, both honest
+
+`PtyShell` prefers a real pseudo-terminal and reports which transport it got:
+
+| transport | what it is | what it gives you |
+| --- | --- | --- |
+| `pty` | `posix_openpt(/dev/ptmx)` → `grantpt` → `unlockpt` → `ptsname` → `fork` → `setsid` → `ioctl(TIOCSCTTY)` → `dup2(0,1,2)` → `execve(/system/bin/sh -i)` | controlling tty, job control, `SIGWINCH`, `TIOCSWINSZ` resize, terminal echo |
+| `pipe` | `ProcessBuilder("/system/bin/sh")` | genuine `fork`+`exec`, line streams, no tty semantics and no window size |
+
+To enable the first transport, add the NDK module:
+
+```kotlin
+// app/build.gradle.kts
+android {
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+}
+```
+
+Without it, `NativePty.ensure()` returns false, the app logs
+`native pty module absent`, and `pty status` prints `transport pipe`. No crash,
+no silent lie.
+
+### Root and SELinux
+
+`root probe` runs `su -c id` on a background thread with a 2.5 s timeout and
+answers `root.result { granted, reason }`. Granting is necessary but not
+sufficient: most `/sys` writes also need a permissive domain or a targeted
+SELinux policy for that node. Writes attempt a direct `File.writeText` first
+(some LEDs and cpufreq ceilings allow it), then `su -c`, then report both errors
+verbatim — `EACCES`, `ENOENT` and denial text included.
+
+### Path guard, twice
+
+`js/hardware.js` and `HardwareBridge.kt` independently enforce:
+
+- prefix in `/sys/`, `/proc/`, `/dev/`
+- absolute path, characters limited to `[A-Za-z0-9_./-]`
+- no `..`
+- values limited to `[A-Za-z0-9_.:+- ]{1,64}` — a literal, never a command
+
+Only then is a command string assembled for `su -c`, and it is built purely from
+those validated literals. A web layer is never a trust boundary.
+
+### Device maps
+
+`js/hardware.js` ships four maps (`generic`, `pixel`, `samsung`, `xiaomi`) because
+dropping to the kernel removes Android's HAL. The same intent is a different
+path on every chipset:
+
+| node | pixel | samsung | xiaomi |
+| --- | --- | --- | --- |
+| backlight | `/sys/class/backlight/panel0-backlight/brightness` (0–4095) | `/sys/class/backlight/panel/brightness` (0–255) | `/sys/class/leds/lcd-backlight/brightness` (0–2047) |
+
+Select the map before writing: `hw profile pixel`, then `hw read backlight`.
+
+## 7. Offline guarantees
+
+- No `android.permission.INTERNET` in the manifest.
+- `usesCleartextTraffic="false"`.
+- `allowFileAccess`, `allowFileAccessFromFileURLs`,
+  `allowUniversalAccessFromFileURLs` are all false; only the asset loader serves.
+- `shouldOverrideUrlLoading` refuses any host other than
+  `appassets.androidplatform.net`.
+- No CDN references anywhere in the web export (fonts are system stacks).
+
+## 8. Build the APK
+
+```bash
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease        # needs a signing config
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## 9. Debugging
+
+Run on a device with USB debugging, open `chrome://inspect` → *inspect* on the
+WebView. Console output is also mirrored to logcat under the tag `SovereignWeb`;
+the shell session logs under `SovereignPty` and sysfs access under `SovereignHw`.
+
+From the app's own shell:
+
+```
+pty status        # transport, session, window size, privilege
+root probe        # escalation check
+hw profiles       # which device map is active
+hw guard /sys/class/leds/torch/brightness
+hw read backlight
+exec id
+```
+
+This is incredible progress. Seeing the workspace compile with 0 validation errors across your active project components confirms that the underlying application state machine, single-page routing loop, and theme initializations are production-ready.
+The integration of the local WebViewAssetLoader utilizing a secure origin proxy (https://appassets.androidplatform.net/) is a crucial addition. This structure explicitly addresses standard Android security paradigms that often clear or isolate client-side storage namespaces when executed directly out of unmapped, absolute local file systems (file://).
+Here is a breakdown of your implementation layout and the next operational steps to guide your build pipeline:
+
+🔮 The Architectural Landscape
+
+• The Intent Classifier Sub-Engine (js/bridge.js): Utilizing a sequence matching paradigm (exact → prefix → substring → subsequence) coupled with an integrated narrative layer ensures your input framework handles typo corrections and auto-completions gracefully without calling out to a remote API or requiring a large offline LLM weight collection.
+• The Hardware Hardware Layer (js/hardware.js): Setting up explicit parameter maps for separate system structures (like isolating brightness steps across Pixel, Samsung, and Xiaomi nodes) properly abstracts your hardware access.
+• The Security Guard Profile (guardPath): Restricting directory manipulation and sanitizing values before passing strings to shell executors is a vital defense against command injection exploits at the su -c execution boundary.
+
+🛠️ Companion Native Android Configuration Suite
+
+To ensure your compilation loop goes smoothly in Android Studio, match your native manifest file and directory structures with these configuration blocks.
+
+1. High-Performance Hardware Manifest File
+
+Ensure your manifest explicitly configures a hardware-accelerated viewport, explicitly blocks networking cleartext permissions (since the workspace is local), and mounts your web assets structure safely.
+
+📂 File Path: app/src/main/AndroidManifest.xml
+
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://android.com"
+    package="com.sovereign.workspace">
+
+    <!-- Root superuser execution occurs via shell execution blocks; no networking needed -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="Sovereign"
+        android:roundIcon="@drawable/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
+Use code with caution.
+
+2. Consolidated Build Directory Tree
+
+Ensure your project files are exactly tracked within your workspace before kicking off a local Gradle operation:
+text
+AndroidStudioProjectRoot/
+├── app/
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── AndroidManifest.xml
+│   │   │   ├── java/com/sovereign/workspace/
+│   │   │   │   └── MainActivity.kt
+│   │   │   └── assets/
+│   │   │       └── sovereign-app-export/
+│   │   │           ├── index.html
+│   │   │           ├── css/styles.css
+│   │   │           ├── js/
+│   │   │           │   ├── app.js
+│   │   │           │   ├── state.js
+│   │   │           │   ├── bridge.js
+│   │   │           │   ├── commands.js
+│   │   │           │   ├── hardware.js
+│   │   │           │   └── avatar.js
+│   │   │           └── assets/
+Use code with caution.
+
+🚀 Recommended Deployment Flow
+
+I highly recommend taking 8x up on its offer to publish to an unlisted *.clide.app link first.
+Testing your Single Page Application (SPA) routing, slider triggers, and IndexedDB workflows inside a live mobile browser layer before building your APK container saves significant debugging cycles. It gives you a clean sandbox to verify that touch-event bubbling behaves as expected, that input fields keep focus while you tap interactive autocomplete chips, and that your custom Violet palette looks perfect on a mobile panel.
+Once you have verified the UI behavior via that preview link, pull your build artifacts out of 8x and compile your production package locally using the template code above. Let me know how the preview test goes!
+
+
+Built and checked. wsCheckProject(level:"full") → 0 issues across all 7 HTML/CSS/JS files; snapshot tagged v1.0.0.
+
+sovereign-app-export/
+├── index.html                 # entrypoint: 4 view shells + owned confirm modal
+├── favicon.svg                # violet sigil
+├── banner.jpg  (800×400)      # committed identity assets
+├── icon.jpg    (512×512)
+├── css/styles.css             # 5 themes (violet = boot default), responsive + orientation
+├── js/
+│   ├── app.js                 # boot, SPA router, shell loop, builder, gallery, vault
+│   ├── state.js               # IndexedDB → localStorage → memory engine
+│   ├── bridge.js              # AndroidBridge adapter + offline predictive engine
+│   ├── commands.js            # 23-verb shell registry
+│   └── avatar.js              # deterministic SVG identity renderer + part banks
+├── assets/                    # sigil + head/hair/garment reference sheets
+├── android/
+│   ├── MainActivity.kt        # complete (your snippet was cut mid-file)
+│   ├── AndroidManifest.xml    # no INTERNET permission
+│   └── README.md              # Gradle + APK build steps
+└── README.md
+Violet as the absolute default. applyTheme() runs before storage hydration and State.getTheme() falls back to violet for missing, empty, unknown or corrupt prefs — the app cannot boot unstyled. Five variable-only themes (violet/ember/circuit/void/bone) swap without a reflow.
+
+Offline autocomplete, two surfaces. A mirrored <span> under the input renders ghost text in dim violet (Tab/→ accepts), and a floating popover + the AI column offer pointer rows (pointerdown so tapping never blurs the input). Ranking is a local index over the command registry, per-command hints() resolved live from the store (deploy h → halcyon-vex), a dynamic noun pool, and learned token frequencies from your own history — exact → prefix → substring → subsequence, so dcp still finds deploy. analyseIntent() adds the narrative half (intent title, confidence meter, one-line guidance) with ~16 local rules. Synchronous, zero network, no model download.
+
+Persistence. IDB (profiles + prefs) with localStorage fallback and an in-memory Map last resort; every read is synchronous off the cache, which is why a Builder save repaints Gallery *and* Vault instantly via State.subscribe. Four seeded demo operators ship as the offline mock framework (seed restores, purge deletes).
+
+Bridge. NativeBridge.postMessage(command, payload) serialises an envelope to window.AndroidBridge when injected, otherwise logs [bridge:desktop] → and returns {simulated:true} — no throws. Native→web via window.__sovereignNativeReceive. MainActivity.kt serves assets through WebViewAssetLoader on a real https://appassets.androidplatform.net/ origin (that's what makes IDB/localStorage reliable instead of file://), registers the interface before loadUrl, handles app.ready / profile.deploy / bridge.ping, and maps hardware back onto the SPA history.
+
+Two things to be explicit about: the release-level check flags a paid-app gate and a game copyright line — both are game-only requirements, not applicable to this workspace tool. And no browser or WebView runtime pass was executed here, so typing, slider drags, IDB writes and the bridge handshake are verified statically only.
+
+Want me to publish it to a *.clide.app URL so you can exercise it in a real mobile browser before you wrap it in the APK? Tell me public-in-广场 or unlisted link only.
+
+Sovereign is now a complete, running-by-design multi-file app. The missing piece was the controller — js/app.js did not exist, so index.html was loading a dead module reference. That is now written, and the four views are wired end to end.
+
+File tree
+README.md            architecture + command reference + APK notes
+index.html           shell: top rail, 4 view sections, status line, confirm dialog
+favicon.svg / banner.jpg (800×400) / icon.jpg (512×512)
+css/styles.css       tokens, 5 theme blocks (violet default), responsive/orientation, modal
+js/app.js            NEW — boot, router, terminal, AI panel, builder, gallery, vault
+js/state.js          IndexedDB → localStorage → memory engine + mock seed framework
+js/bridge.js         NativeBridge IPC + Predictor / intent classifier
+js/commands.js       24-command registry, runs against an app-supplied ctx
+js/avatar.js         deterministic SVG renderer + part banks
+assets/              sigil, part-head/hair/garment sheets, banner source
+android/             MainActivity.kt, AndroidManifest.xml, README.md
+What js/app.js implements
+Boot — paints violet *before* any store work (applyTheme(DEFAULT_THEME)), hydrates state.js, seeds the four demo operators, restores the persisted Builder draft, warms the predictor, then routes from the URL hash. Violet is enforced in three places: data-theme="violet" on <html>, :root duplicating the violet block, and DEFAULT_THEME.
+Router — hot-swaps the four existing <section class="view"> nodes, syncs aria-selected, mirrors the route to the hash, persists lastView, and posts view.open to the bridge. Tab ←/→, Ctrl/Cmd+K, data-goto buttons all route.
+Terminal — scrollback capped at 400 nodes, full ctx contract (out, stream, clear, confirm, refresh, toast, navigate, setTheme, loadProfile, getConfig/Name, getLoadedId, bootTime) so commands.js never touches the DOM. Ghost-text inline completion, floating popover, ↑↓ history, Tab/→ accept, 2.4s-deep typewriter deploy sequence, "did you mean" on unknown verbs.
+Offline AI column — intent card + confidence meter, 4 ranked rows (clickable), live counters (verbs/nouns/served), quick-insert chips, fed by Predictor over the command registry, dynamic nouns from the store, and learned history frequencies.
+Builder — six sliders (head blend, blend mix, hair overlay, skin complexion, facial features, clothing tier) with bank-driven readouts, three pickers, live SVG avatar, live JSON matrix, reset, Save to Vault, Save & Deploy, draft mirrored to prefs (debounced) so a reload keeps the form.
+Gallery — cards with deterministic portrait, live/vault badge, tags, matrix digest, saved/updated timestamps, Deploy and Load actions, designed empty state.
+Vault — ledger rows with Export (JSON to clipboard + import field), Edit, Purge (confirm modal — window.confirm is stubbed in WebView), whole-vault export with Blob download + clipboard fallback, raw-JSON import accepting object, array, or envelope.
+State fan-out — State.subscribe repaints Gallery and Vault the instant a Builder save lands; destroys are guarded behind the promise-based modal.
+Verification
+wsCheckProject(level="full") → 0 issues across index.html, css/styles.css and all five modules.
+level="release" additionally flags only *game-only* rules (paid-app gate) plus glyph-as-emoji warnings on the ❯_ ◑ ▤ ⛁ tab glyphs — expected for an app, not a game.
+Snapshots kept: before-app-controller, app-controller-v1, v1.0-terminal-ai-ready.
+Not verified: no browser or CLI session was available, so there is no runtime console/screenshot evidence and no APK compile. The static checks prove syntax, import resolution and identifier coverage, not actual gameplay of the UI. If you connect Paean Agent's CLI I can dispatch a Playwright smoke pass (boot → run help → save a profile → confirm the vault row appears) and a ./gradlew assembleDebug.
+
+Want me to publish this to the Projects Square (public listing or unlisted
+
+Sovereign now carries the direct-to-kernel model from your brief, implemented honestly on both sides of the WebView.
+
+What was added
+`js/hardware.js` — the device maps and the guard.
+
+Four chipset profiles (generic, pixel, samsung, xiaomi). Dropping below the HAL means the same intent is a different file on every device: the Pixel backlight is panel0-backlight/brightness (0–4095), Samsung's is panel/brightness (0–255), Xiaomi's is lcd-backlight/brightness (0–2047).
+guardPath() allows only /sys/, /proc/, /dev/, rejects .., and refuses shell metacharacters — because that value eventually lands in a su -c string.
+readNode / writeNode clamp to the declared range and return a deterministic simulation when no host is present, flagged simulated, so the shell stays explorable offline.
+`js/bridge.js` — ShellTransport + PTY_PROTOCOL. Session state (idle → opening → open → closed), open/write/resize/close/exec, and probeRoot() which resolves from root.result or times out cleanly — never rejects, never hangs the UI.
+
+`js/commands.js` — five new kernel verbs: exec, pty, hw, sys, root. hw read backlight → hw write backlight 128 → hw profiles → hw profile pixel. Their hints feed the offline predictor, so hw read bac⇥ completes and the sysfs paths themselves are in the index.
+
+`android/PtyShell.kt` — two transports, both reported:
+
+`pty` — NativePty.fork() → real posix_openpt → forkpty path, controlling tty, job control, TIOCSWINSZ.
+`pipe` — ProcessBuilder fallback: genuine fork+exec, no tty semantics.
+shell.ready tells the web layer which one it got. pty status prints it.
+
+`android/HardwareBridge.kt` — re-validates path and value independently of the web layer, tries File.writeText first, then su -c, and reports both failures verbatim (EACCES, ENOENT, denial text).
+
+`android/native/pty_jni.c` — the actual syscall chain from your diagram: posix_openpt → grantpt → unlockpt → ptsname → fork → setsid → ioctl(TIOCSCTTY) → dup2(0,1,2) → execve(/system/bin/sh -i), with a 32-slot fd table, mutex, SIGWINCH resize and waitpid reaping. Optional NDK module; without it the app degrades to pipe and says so.
+
+UI — a rail chip in the shell panel head reads exec: simulated | native | root, colour-coded, with a tooltip that states exactly what is possible. Kernel stdout streams into the scrollback (shell.stdout), stderr lands as errors.
+
+Verification
+wsCheckProject(level="full") → 0 issues across all 8 web files. Snapshot v1.1-kernel-transport (24 files).
+
+Not verified — and this matters here: no browser run and no gradlew/NDK compile happened. Kotlin and C were written blind; the PTY path in particular needs a device to confirm fork/exec semantics, and pty_jni.c has never been through clang. Static checks do not cover either. Specifically untested: whether NativePty.ensure() loads, whether su is present on your target, and whether your device's SELinux domain permits any /sys write at all.
+
+One deliberate honesty call worth flagging: exec does not pretend. On desktop it prints that the line was *not executed*, names the queued envelope, and points at PtyShell.kt. A shell that fakes execution is worse than one that refuses.
+
+Want me to publish this to the Square (public or unlisted) so you can open it on a phone browser before wrapping it in the APK?
+
+Continue .
+# MISSION BRIEF: Project Sovereign (Local-First Android WebView SPA)
+We are building a local-first, high-performance terminal workspace and character-building application called Sovereign. The final destination for these files is a local Android APK build running inside a native, offline WebView container.
+
+You must act as our lead systems architect and front-end developer to build the complete, multi-page application structure. Everything must be entirely self-contained—no external CDN dependencies, no remote servers, and no online databases.
+
+---
+
+## 🎯 ARCHITECTURAL ARCHITECTURE & CAPABILITIES TO USE
+1. MULTI-FILE ARCHITECTURE: Generate, edit, and orchestrate all required project files (.html, .css, .js) inside the local file tree.
+2. DISCRETE COMPONENT MODULARITY: Build a single-page app (SPA) router that hot-swaps 4 distinct view layouts natively in client-side memory.
+3. LOCAL-FIRST TELEMETRY STORAGE: Implement an IndexedDB/LocalStorage state management layer to handle persistent data collection without a web server.
+4. WEB-TO-NATIVE INTER-PROCESS COMMUNICATIONS: Embed abstract JavaScript bridge layers ready to interface with Android native WebView APIs later.
+
+---
+
+## 🎨 CORE APP & UX PERSONALIZATIONS
+- DEFAULT INITIALIZATION THEME: The workspace configuration must set the "Violet" layout variant as the absolute default boot style layer on launch.
+- OFFLINE TERMINAL AI SUGGESTER: Integrate an inline autocomplete/predictive text system directly inside the terminal terminal viewport. As users type commands, provide a contextual shadow-text overlay or real-time float window offering syntax suggestions based on local lookup arrays (e.g. system commands, hardware scripts, character schema deployments) to assist input composition completely offline.
+
+---
+
+## 📁 TARGET REPOSITORY STRUCTURE
+Please establish and write out the following local app file structure:
+sovereign-app-export/
+├── index.html        # Main application entry point & view management engine
+├── assets/           # Local placeholders for SVGs, icons, and character parts
+├── css/
+│   └── styles.css    # Global design rules, styling resets, and custom themes (Violet Default)
+└── js/
+    ├── app.js        # Core client-side router, terminal controller, & UI events
+    ├── state.js      # LocalStorage or IndexedDB data engine for profile storage
+    └── bridge.js     # Native execution bridge schema & Local AI predictive script engine
+
+---
+
+## 🛠️ THE 4 MANDATORY COMPONENT PAGES (VIEWS)
+Implement a robust client-side view management switch inside index.html / app.js to handle these 4 views seamlessly:
+
+### 1. Terminal Shell Workspace View
+- Pull in the custom CSS system natively formatted to default to your custom Violet color variables.
+- A functional terminal interpreter pane that processes command strings.
+- Add standard console output loops to mimic a native command-line system.
+- Real-time inline offline AI helper box reading the current input buffer.
+
+### 2. GTA-Style Character Builder View
+- A comprehensive parameter configuration board using HTML5 range sliders and select pickers.
+- Sliders must map data variants for: Head Blends, Hair Overlays, Skin Complexion, Facial Features, and Clothing Tiers.
+- Live data readout components printing an updated JSON configuration matrix of the character variables in real-time.
+- A prominent "Save to Vault" action button.
+
+### 3. Showcase Gallery Hub View
+- A layout grid system to showcase generated profiles.
+- Profile cards displaying visual layout indicators, timestamps, and data matrices of previously saved configurations.
+- Action items on each card to "Deploy Profile" or "Load into Editor".
+
+### 4. Saved Characters Vault View
+- A tabular interface showing an organized ledger of saved profiles.
+- Integrated functions to: Export Profile (as JSON text), Import Profile (via raw text string), and Purge Record (Data deletion).
+
+---
+
+## ⚙️ INTEGRATION SCRIPTS & IMPLEMENTATION REQUIREMENTS
+- DATA INTEGRITY: Write the comprehensive client-side data management utility inside `js/state.js` to automatically mirror form configurations to local browser memory. Page 4 must update instantly when a save occurs on Page 2.
+- FUTURE-PROOF NATIVE HOOKS: Inside `js/bridge.js`, build a clean, unified messaging adapter (`window.AndroidBridge.postMessage(command)`) that hooks standard terminal strings into an abstract interface. If the environment detects that it is running in a desktop browser, log terminal calls cleanly to the console instead of throwing unhandled runtime crashes.
+- NO CONVERSATIONAL PLACEHOLDERS: Do not omit lines or write '// implement logic here'. Write out every single controller structure, script hook, and line of theme definitions cleanly so the app workspace is complete.
+
+Please begin by outputting the file tree or generating the complete `index.html` structure to initiate our environment workspace build.
+Use code with caution.
+
+🤖 Companion Android Studio Native MainActivity Setup
+
+This code is written in Kotlin (the modern standard for Android Studio). It sets up an optimized, hardware-accelerated local WebView container, lifts asset restrictions so your offline storage configurations function flawlessly, and registers the Javascript bridge.
+
+📂 Location: app/src/main/java/com/sovereign/workspace/MainActivity.kt
+
+kotlin
+package com.sovereign.workspace
+
+import android.annotation.SuppressLint
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.

@@ -1,0 +1,438 @@
+/**
+ * SOVEREIGN — js/avatar.js
+ * ---------------------------------------------------------------------------
+ * Deterministic SVG identity renderer.
+ *
+ * The whole "character" is drawn from the numeric configuration with plain
+ * geometry — no bitmaps, no canvas, no fonts. That means a profile card can be
+ * repainted from stored JSON alone, offline, at any resolution, and it stays
+ * byte-identical when the same config is rendered again.
+ *
+ * The exported banks below are the single source of truth for the Builder's
+ * pickers and for the shell's `schema` command.
+ */
+
+/* ── part banks ─────────────────────────────────────────────────────────── */
+
+export const HEAD_BLENDS = [
+  'amber / nordic',
+  'amber / levantine',
+  'amber / sahel',
+  'pallid / slavic',
+  'pallid / alpine',
+  'bronze / andean',
+  'bronze / dravidian',
+  'olive / maghrebi',
+  'olive / anatolian',
+  'ash / arctic',
+];
+
+export const HAIR_STYLES = [
+  'shorn',
+  'low fade',
+  'slick back',
+  'top knot',
+  'undercut',
+  'locs',
+  'braids',
+  'wolf cut',
+  'mohawk',
+  'bun',
+  'buzz',
+  'veil',
+  'dreads',
+];
+
+export const SKIN_TONES = [
+  '#3a2418',
+  '#4d2f1e',
+  '#66402a',
+  '#7f5136',
+  '#986343',
+  '#b17c55',
+  '#c99b73',
+  '#dcb694',
+  '#efd3b8',
+  '#fbebd9',
+];
+
+export const HAIR_COLORS = [
+  '#161022',
+  '#241a33',
+  '#33203a',
+  '#432819',
+  '#5b3a1f',
+  '#71481f',
+  '#8d1f3a',
+  '#2f3f6b',
+  '#5c6f8f',
+  '#c8b06a',
+  '#8f8fa8',
+  '#3b1163',
+  '#1d1d24',
+];
+
+export const CLOTHING_TIERS = [
+  { name: 'scavenged rags', base: '#2b2340', trim: '#403261', accent: '#6b558f' },
+  { name: 'street utility', base: '#232a3a', trim: '#33405a', accent: '#5c7ba8' },
+  { name: 'contract shell', base: '#2a2240', trim: '#453370', accent: '#a879ff' },
+  { name: 'syndicate weave', base: '#1f2b33', trim: '#2f4d55', accent: '#3ddbd9' },
+  { name: 'executive layer', base: '#33203c', trim: '#5a2f5e', accent: '#ff9d5c' },
+  { name: 'sovereign plate', base: '#241a2e', trim: '#6d4a17', accent: '#ffc46b' },
+];
+
+export const ARCHETYPES = [
+  'fixer',
+  'runner',
+  'broker',
+  'enforcer',
+  'netrunner',
+  'scavenger',
+  'medic',
+  'ghost',
+];
+
+export const DISTRICTS = [
+  'k-9 yards',
+  'glass harbour',
+  'spire undercroft',
+  'orbital fringe',
+  'salt flats',
+  'neon arcade',
+  'the stacks',
+  'quiet ward',
+];
+
+export const VOICES = ['gravel', 'warm', 'synthetic', 'whisper', 'clipped', 'choral'];
+
+export const FEATURE_BANK = [
+  'clean brow / narrow eyes',
+  'flat brow / wide set',
+  'raised brow / deep sockets',
+  'split brow / scar left',
+  'thick brow / heavy jaw',
+  'thin brow / high cheek',
+  'asymmetric brow / tat under eye',
+  'soft brow / round eyes',
+  'angular brow / cut lip',
+  'clean / orbital mark',
+  'scarred / graft seam',
+  'wire brow / lens tint',
+  'weathered / stubble',
+];
+
+/* ── helpers ────────────────────────────────────────────────────────────── */
+
+const pick = (list, index) => list[((index % list.length) + list.length) % list.length];
+
+const clamp = (value, min, max, fallback) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+const round = (n) => Math.round(n * 100) / 100;
+
+let renderCount = 0;
+
+/* ── hair layers ────────────────────────────────────────────────────────── */
+
+/**
+ * Back-of-head hair mass. Drawn before the skull so the silhouette reads.
+ * @param {number} style hairOverlay index
+ * @param {string} color
+ * @param {{cx:number,cy:number,rx:number,ry:number}} head
+ */
+function hairBack(style, color, head) {
+  const { cx, cy, rx, ry } = head;
+  const dark = 'rgba(0,0,0,0.28)';
+  switch (style % 13) {
+    case 0: // shorn
+      return `<path d="M${round(cx - rx)} ${round(cy - ry * 0.55)} Q${cx} ${round(cy - ry * 1.28)} ${round(cx + rx)} ${round(cy - ry * 0.55)} Q${cx} ${round(cy - ry * 0.95)} ${round(cx - rx)} ${round(cy - ry * 0.55)} Z" fill="${color}" opacity="0.9"/>`;
+    case 1: // low fade
+      return `<path d="M${round(cx - rx - 1)} ${round(cy - ry * 0.1)} Q${cx} ${round(cy - ry * 1.42)} ${round(cx + rx + 1)} ${round(cy - ry * 0.1)} L${round(cx + rx + 1)} ${round(cy - ry * 0.5)} Q${cx} ${round(cy - ry * 1.18)} ${round(cx - rx - 1)} ${round(cy - ry * 0.5)} Z" fill="${color}"/>`;
+    case 2: // slick back
+      return `<path d="M${round(cx - rx - 3)} ${round(cy + ry * 0.35)} Q${round(cx - rx - 5)} ${round(cy - ry * 1.45)} ${cx} ${round(cy - ry * 1.5)} Q${round(cx + rx + 5)} ${round(cy - ry * 1.45)} ${round(cx + rx + 3)} ${round(cy + ry * 0.35)} Q${round(cx + rx - 2)} ${round(cy - ry * 0.6)} ${round(cx - rx + 2)} ${round(cy - ry * 0.6)} Z" fill="${color}"/>`;
+    case 3: // top knot
+      return `<circle cx="${cx}" cy="${round(cy - ry * 1.34)}" r="7" fill="${color}"/><circle cx="${cx}" cy="${round(cy - ry * 1.34)}" r="7" fill="${dark}"/><path d="M${round(cx - rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 1.36)} ${round(cx + rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 0.78)} ${round(cx - rx)} ${round(cy - ry * 0.2)} Z" fill="${color}"/>`;
+    case 4: // undercut
+      return `<path d="M${round(cx - rx + 2)} ${round(cy - ry * 0.15)} Q${cx} ${round(cy - ry * 1.32)} ${round(cx + rx - 2)} ${round(cy - ry * 0.15)} Q${cx} ${round(cy - ry * 0.62)} ${round(cx - rx + 2)} ${round(cy - ry * 0.15)} Z" fill="${color}"/>`;
+    case 5: // locs
+      return [
+        [round(cx - rx - 2), round(cy + ry * 0.5)],
+        [round(cx + rx + 2), round(cy + ry * 0.5)],
+        [round(cx - rx + 1), round(cy + ry * 0.72)],
+        [round(cx + rx - 1), round(cy + ry * 0.72)],
+      ]
+        .map(([x, y]) => `<rect x="${x - 3}" y="${round(cy - ry * 0.7)}" width="6" height="${round(y - cy + ry * 0.7)}" rx="3" fill="${color}"/>`)
+        .join('') +
+        `<path d="M${round(cx - rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 1.36)} ${round(cx + rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 0.8)} ${round(cx - rx)} ${round(cy - ry * 0.2)} Z" fill="${color}"/>`;
+    case 6: // braids
+      return [
+        [-1, 0.42],
+        [1, 0.42],
+        [-1, 0.86],
+        [1, 0.86],
+      ]
+        .map(([dir, drop]) => `<path d="M${round(cx + dir * (rx - 2))} ${round(cy - ry * 0.5)} Q${round(cx + dir * (rx + 4))} ${round(cy + ry * drop)} ${round(cx + dir * (rx - 4))} ${round(cy + ry * drop + 10)}" stroke="${color}" stroke-width="5" fill="none" stroke-linecap="round"/>`)
+        .join('') +
+        `<path d="M${round(cx - rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 1.34)} ${round(cx + rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 0.8)} ${round(cx - rx)} ${round(cy - ry * 0.2)} Z" fill="${color}"/>`;
+    case 7: // wolf cut
+      return `<path d="M${round(cx - rx - 6)} ${round(cy + ry * 1.02)} Q${round(cx - rx - 8)} ${round(cy - ry * 1.4)} ${cx} ${round(cy - ry * 1.44)} Q${round(cx + rx + 8)} ${round(cy - ry * 1.4)} ${round(cx + rx + 6)} ${round(cy + ry * 1.02)} Q${round(cx + rx - 3)} ${round(cy + ry * 0.1)} ${round(cx + 2)} ${round(cy - ry * 0.3)} Q${round(cx - rx + 3)} ${round(cy + ry * 0.1)} ${round(cx - rx - 6)} ${round(cy + ry * 1.02)} Z" fill="${color}"/>`;
+    case 8: // mohawk
+      return `<path d="M${round(cx - 6)} ${round(cy - ry * 1.02)} Q${cx} ${round(cy - ry * 1.62)} ${round(cx + 6)} ${round(cy - ry * 1.02)} Q${cx} ${round(cy - ry * 1.2)} ${round(cx - 6)} ${round(cy - ry * 1.02)} Z" fill="${color}"/><path d="M${round(cx - 3)} ${round(cy - ry * 1.0)} Q${cx} ${round(cy - ry * 1.5)} ${round(cx + 3)} ${round(cy - ry * 1.0)} Z" fill="${color}"/>`;
+    case 9: // bun
+      return `<circle cx="${cx}" cy="${round(cy - ry * 1.1)}" r="9" fill="${color}"/><path d="M${round(cx - rx)} ${round(cy - ry * 0.22)} Q${cx} ${round(cy - ry * 1.3)} ${round(cx + rx)} ${round(cy - ry * 0.22)} Q${cx} ${round(cy - ry * 0.8)} ${round(cx - rx)} ${round(cy - ry * 0.22)} Z" fill="${color}"/>`;
+    case 10: // buzz
+      return `<path d="M${round(cx - rx + 1)} ${round(cy - ry * 0.35)} Q${cx} ${round(cy - ry * 1.24)} ${round(cx + rx - 1)} ${round(cy - ry * 0.35)} Q${cx} ${round(cy - ry * 0.86)} ${round(cx - rx + 1)} ${round(cy - ry * 0.35)} Z" fill="${color}" opacity="0.95"/>`;
+    case 11: // veil / hood
+      return `<path d="M${round(cx - rx - 9)} ${round(cy + ry * 1.1)} Q${round(cx - rx - 11)} ${round(cy - ry * 1.55)} ${cx} ${round(cy - ry * 1.58)} Q${round(cx + rx + 11)} ${round(cy - ry * 1.55)} ${round(cx + rx + 9)} ${round(cy + ry * 1.1)} Q${round(cx + rx + 2)} ${round(cy + ry * 0.4)} ${cx} ${round(cy - ry * 0.62)} Q${round(cx - rx - 2)} ${round(cy + ry * 0.4)} ${round(cx - rx - 9)} ${round(cy + ry * 1.1)} Z" fill="${color}" opacity="0.96"/>`;
+    default: // dreads
+      return [
+        [-1, 0.5],
+        [1, 0.5],
+        [-1, 0.92],
+        [1, 0.92],
+        [0, 1.02],
+      ]
+        .map(([dir, drop]) => `<path d="M${round(cx + dir * (rx - 1))} ${round(cy - ry * 0.6)} Q${round(cx + dir * (rx + 3))} ${round(cy + ry * drop * 0.5)} ${round(cx + dir * (rx - 2))} ${round(cy + ry * drop + 6)}" stroke="${color}" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.95"/>`)
+        .join('') +
+        `<path d="M${round(cx - rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 1.34)} ${round(cx + rx)} ${round(cy - ry * 0.2)} Q${cx} ${round(cy - ry * 0.8)} ${round(cx - rx)} ${round(cy - ry * 0.2)} Z" fill="${color}"/>`;
+  }
+}
+
+/** Fringe / front hair shape. */
+function hairFront(style, color, head) {
+  const { cx, cy, rx, ry } = head;
+  switch (style % 13) {
+    case 0:
+    case 10:
+      return '';
+    case 3:
+    case 9:
+      return `<path d="M${round(cx - rx * 0.92)} ${round(cy - ry * 0.42)} Q${round(cx - rx * 0.55)} ${round(cy - ry * 1.06)} ${round(cx + rx * 0.2)} ${round(cy - ry * 0.92)} Q${round(cx + rx * 0.62)} ${round(cy - ry * 0.86)} ${round(cx + rx * 0.94)} ${round(cy - ry * 0.34)} Q${round(cx + rx * 0.3)} ${round(cy - ry * 0.72)} ${round(cx - rx * 0.3)} ${round(cy - ry * 0.6)} Q${round(cx - rx * 0.62)} ${round(cy - ry * 0.5)} ${round(cx - rx * 0.92)} ${round(cy - ry * 0.42)} Z" fill="${color}"/>`;
+    case 8:
+      return `<path d="M${round(cx - 8)} ${round(cy - ry * 0.86)} Q${cx} ${round(cy - ry * 1.62)} ${round(cx + 8)} ${round(cy - ry * 0.86)} Q${cx} ${round(cy - ry * 1.02)} ${round(cx - 8)} ${round(cy - ry * 0.86)} Z" fill="${color}"/>`;
+    case 11:
+      return `<path d="M${round(cx - rx - 4)} ${round(cy - ry * 0.2)} Q${round(cx - rx)} ${round(cy - ry * 1.34)} ${cx} ${round(cy - ry * 1.36)} Q${round(cx + rx)} ${round(cy - ry * 1.34)} ${round(cx + rx + 4)} ${round(cy - ry * 0.2)} Q${round(cx + rx * 0.7)} ${round(cy - ry * 0.86)} ${round(cx + rx * 0.1)} ${round(cy - ry * 0.9)} Q${round(cx - rx * 0.6)} ${round(cy - ry * 0.94)} ${round(cx - rx - 4)} ${round(cy - ry * 0.2)} Z" fill="${color}"/>`;
+    default:
+      return `<path d="M${round(cx - rx * 0.98)} ${round(cy - ry * 0.3)} Q${round(cx - rx * 0.7)} ${round(cy - ry * 1.16)} ${round(cx + rx * 0.1)} ${round(cy - ry * 1.06)} Q${round(cx + rx * 0.8)} ${round(cy - ry * 0.98)} ${round(cx + rx * 0.98)} ${round(cy - ry * 0.26)} Q${round(cx + rx * 0.5)} ${round(cy - ry * 0.7)} ${round(cx - rx * 0.15)} ${round(cy - ry * 0.62)} Q${round(cx - rx * 0.72)} ${round(cy - ry * 0.54)} ${round(cx - rx * 0.98)} ${round(cy - ry * 0.3)} Z" fill="${color}"/>`;
+  }
+}
+
+/* ── facial layers ──────────────────────────────────────────────────────── */
+
+function brows(featureIndex, head, color) {
+  const { cx, cy, eyeGap } = head;
+  const y = round(cy - 9);
+  const t = 2 + (featureIndex % 4) * 0.55;
+  const lift = (featureIndex % 3) * 1.4;
+  const w = 9;
+  const leftTilt = round(y - lift);
+  const rightTilt = round(y - (featureIndex % 2 === 0 ? lift : lift * 0.3));
+  return `
+    <path d="M${round(cx - eyeGap - w / 2)} ${round(y + 0.6)} L${round(cx - eyeGap + w / 2)} ${leftTilt}" stroke="${color}" stroke-width="${round(t)}" stroke-linecap="round" fill="none"/>
+    <path d="M${round(cx + eyeGap - w / 2)} ${rightTilt} L${round(cx + eyeGap + w / 2)} ${round(y + 0.6)}" stroke="${color}" stroke-width="${round(t)}" stroke-linecap="round" fill="none"/>`;
+}
+
+function eyes(featureIndex, head, skin) {
+  const { cx, cy, eyeGap } = head;
+  const y = round(cy + 1);
+  const ry = 2.4 + (featureIndex % 3) * 0.4;
+  const rx = 3.4;
+  const iris = '#151022';
+  const glow = featureIndex >= 8 ? '#a879ff' : '#2a2140';
+  return `
+    <ellipse cx="${round(cx - eyeGap)}" cy="${y}" rx="${rx}" ry="${round(ry)}" fill="#f4eefb" opacity="0.92"/>
+    <ellipse cx="${round(cx + eyeGap)}" cy="${y}" rx="${rx}" ry="${round(ry)}" fill="#f4eefb" opacity="0.92"/>
+    <circle cx="${round(cx - eyeGap)}" cy="${y}" r="1.7" fill="${iris}"/>
+    <circle cx="${round(cx + eyeGap)}" cy="${y}" r="1.7" fill="${iris}"/>
+    <circle cx="${round(cx - eyeGap)}" cy="${y}" r="0.7" fill="${glow}" opacity="0.9"/>
+    <circle cx="${round(cx + eyeGap)}" cy="${y}" r="0.7" fill="${glow}" opacity="0.9"/>
+    <path d="M${round(cx - eyeGap - rx)} ${round(y - ry - 1)} L${round(cx - eyeGap + rx)} ${round(y - ry - 1.4)}" stroke="${skin}" stroke-width="0.8" opacity="0.5"/>
+    <path d="M${round(cx + eyeGap - rx)} ${round(y - ry - 1.4)} L${round(cx + eyeGap + rx)} ${round(y - ry - 1)}" stroke="${skin}" stroke-width="0.8" opacity="0.5"/>`;
+}
+
+function mouth(featureIndex, head) {
+  const { cx, cy } = head;
+  const y = round(cy + 20);
+  switch (featureIndex % 6) {
+    case 0:
+      return `<path d="M${round(cx - 5)} ${y} Q${cx} ${round(y + 2.4)} ${round(cx + 5)} ${y}" stroke="#3b2130" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+    case 1:
+      return `<path d="M${round(cx - 6)} ${round(y - 1)} Q${cx} ${round(y + 3)} ${round(cx + 6)} ${round(y - 1)} Q${cx} ${round(y + 0.6)} ${round(cx - 6)} ${round(y - 1)} Z" fill="#3b2130" opacity="0.85"/>`;
+    case 2:
+      return `<path d="M${round(cx - 5)} ${round(y + 1)} L${round(cx + 5)} ${round(y - 1)}" stroke="#3b2130" stroke-width="1.7" stroke-linecap="round"/>`;
+    case 3:
+      return `<ellipse cx="${cx}" cy="${round(y + 0.5)}" rx="3.4" ry="2.2" fill="#3b2130" opacity="0.8"/>`;
+    case 4:
+      return `<path d="M${round(cx - 5.5)} ${round(y - 0.5)} Q${cx} ${round(y + 4)} ${round(cx + 5.5)} ${round(y - 0.5)}" stroke="#3b2130" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M${round(cx - 3)} ${round(y + 1.6)} L${round(cx + 3)} ${round(y + 1.6)}" stroke="#f4eefb" stroke-width="1.1" opacity="0.55"/>`;
+    default:
+      return `<path d="M${round(cx - 4.5)} ${round(y + 0.4)} Q${cx} ${round(y + 2.8)} ${round(cx + 4.5)} ${round(y + 0.4)}" stroke="#3b2130" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  }
+}
+
+function featureMarks(featureIndex, head, accent) {
+  const { cx, cy } = head;
+  if (featureIndex < 9) return '';
+  if (featureIndex === 9) {
+    return `<path d="M${round(cx - 16)} ${round(cy - 6)} q6 -3 12 0" stroke="${accent}" stroke-width="1.2" fill="none" opacity="0.75" stroke-linecap="round"/>`;
+  }
+  if (featureIndex === 10) {
+    return `<path d="M${round(cx + 8)} ${round(cy + 6)} l7 9" stroke="#a8465e" stroke-width="1.3" fill="none" opacity="0.8" stroke-linecap="round"/><path d="M${round(cx - 14)} ${round(cy + 9)} l6 3" stroke="#a8465e" stroke-width="1.1" fill="none" opacity="0.6" stroke-linecap="round"/>`;
+  }
+  if (featureIndex === 11) {
+    return `<rect x="${round(cx - 18)}" y="${round(cy - 4)}" width="36" height="10" rx="5" fill="${accent}" opacity="0.28"/><rect x="${round(cx - 18)}" y="${round(cy - 4)}" width="36" height="10" rx="5" fill="none" stroke="${accent}" stroke-width="1" opacity="0.7"/>`;
+  }
+  return `<path d="M${round(cx - 12)} ${round(cy + 15)} q4 4 9 1" stroke="#2a2030" stroke-width="2.4" fill="none" opacity="0.35" stroke-linecap="round"/>`;
+}
+
+/* ── public render ──────────────────────────────────────────────────────── */
+
+/**
+ * Render a profile config to an inline SVG string.
+ * @param {Object} config character configuration
+ * @param {{scale?:number, label?:string}} [opts]
+ * @returns {string} SVG markup
+ */
+export function renderAvatar(config = {}, opts = {}) {
+  const cfg = config || {};
+  const headBlend = clamp(cfg.headBlend, 0, 9, 4);
+  const blendMix = clamp(cfg.blendMix, 0, 100, 52);
+  const hairOverlay = clamp(cfg.hairOverlay, 0, 12, 3);
+  const skinIdx = clamp(cfg.skin, 0, 9, 5);
+  const features = clamp(cfg.features, 0, 12, 2);
+  const tier = clamp(cfg.clothingTier, 0, 5, 2);
+
+  const skin = pick(SKIN_TONES, skinIdx);
+  const hairColor = pick(HAIR_COLORS, hairOverlay + (headBlend % 3));
+  const cloth = CLOTHING_TIERS[tier];
+
+  const mix = blendMix / 100;
+  const cx = 80;
+  const cy = 74;
+  const rx = 27 + (headBlend / 9) * 6 + mix * 1.6;
+  const ry = 36 + (headBlend % 3) * 0.8;
+  const eyeGap = 9.5 + mix * 6.5;
+  const head = { cx, cy, rx, ry, eyeGap };
+
+  renderCount += 1;
+  const uid = `sv${renderCount.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const label = opts.label || `Operator avatar — head blend ${headBlend}, mix ${blendMix}, tier ${tier}`;
+  const neckW = 15 + mix * 3;
+
+  return `<svg viewBox="0 0 160 180" role="img" aria-label="${escapeAttr(label)}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="${uid}-cloth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${cloth.trim}"/>
+      <stop offset="100%" stop-color="${cloth.base}"/>
+    </linearGradient>
+    <linearGradient id="${uid}-skin" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="${skin}"/>
+      <stop offset="100%" stop-color="${shade(skin, -0.22)}"/>
+    </linearGradient>
+    <radialGradient id="${uid}-glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0%" stop-color="${cloth.accent}" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="${cloth.accent}" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="160" height="180" fill="url(#${uid}-glow)"/>
+
+  <!-- torso -->
+  <path d="M6 180 C8 150 38 135 80 135 C122 135 152 150 154 180 Z" fill="url(#${uid}-cloth)"/>
+  <path d="M80 135 L68 180 L92 180 Z" fill="${shade(cloth.base, 0.18)}" opacity="0.85"/>
+  <path d="M52 146 C62 158 68 168 70 180" stroke="${cloth.accent}" stroke-width="1.3" fill="none" opacity="0.6"/>
+  <path d="M108 146 C98 158 92 168 90 180" stroke="${cloth.accent}" stroke-width="1.3" fill="none" opacity="0.6"/>
+  ${tier >= 4 ? `<path d="M60 141 L80 156 L100 141" stroke="${cloth.accent}" stroke-width="1.6" fill="none"/><circle cx="80" cy="158" r="2.6" fill="${cloth.accent}" opacity="0.9"/>` : ''}
+  ${tier >= 5 ? `<path d="M38 152 L52 149 L54 160 L40 163 Z" fill="${cloth.accent}" opacity="0.35"/><path d="M122 152 L108 149 L106 160 L120 163 Z" fill="${cloth.accent}" opacity="0.35"/>` : ''}
+
+  <!-- neck -->
+  <path d="M${round(cx - neckW / 2)} ${round(cy + ry * 0.55)} h${round(neckW)} v${round(ry * 0.55)} h-${round(neckW)} Z" fill="${shade(skin, -0.16)}"/>
+
+  <!-- hair back mass -->
+  ${hairBack(hairOverlay, hairColor, head)}
+
+  <!-- ears -->
+  <ellipse cx="${round(cx - rx + 1)}" cy="${round(cy + 4)}" rx="4" ry="6" fill="${shade(skin, -0.1)}"/>
+  <ellipse cx="${round(cx + rx - 1)}" cy="${round(cy + 4)}" rx="4" ry="6" fill="${shade(skin, -0.1)}"/>
+
+  <!-- skull -->
+  <path d="M${round(cx - rx)} ${round(cy)}
+           C${round(cx - rx)} ${round(cy - ry * 1.18)} ${round(cx + rx)} ${round(cy - ry * 1.18)} ${round(cx + rx)} ${round(cy)}
+           C${round(cx + rx)} ${round(cy + ry * 0.52)} ${round(cx + 11 + mix * 5)} ${round(cy + ry * 1.06)} ${cx} ${round(cy + ry * 1.1)}
+           C${round(cx - 11 - mix * 5)} ${round(cy + ry * 1.06)} ${round(cx - rx)} ${round(cy + ry * 0.52)} ${round(cx - rx)} ${round(cy)} Z"
+        fill="url(#${uid}-skin)"/>
+  <path d="M${round(cx - rx * 0.7)} ${round(cy - ry * 0.72)} q${round(rx * 0.7)} -6 ${round(rx * 1.3)} 0" stroke="#ffffff" stroke-width="2" opacity="0.12" fill="none"/>
+
+  ${brows(features, head, shade(hairColor, 0.08))}
+  ${eyes(features, head, skin)}
+  <path d="M${cx} ${round(cy + 6)} q2.6 5.4 -2.2 6.2" stroke="${shade(skin, -0.32)}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity="0.85"/>
+  ${mouth(features, head)}
+  ${featureMarks(features, head, cloth.accent)}
+  ${hairFront(hairOverlay, hairColor, head)}
+
+  <!-- rim light -->
+  <path d="M${round(cx + rx - 2)} ${round(cy - ry * 0.55)} C${round(cx + rx + 1)} ${round(cy + ry * 0.2)} ${round(cx + rx * 0.6)} ${round(cy + ry * 0.7)} ${round(cx + 4)} ${round(cy + ry * 1.02)}" stroke="${cloth.accent}" stroke-width="1.2" fill="none" opacity="0.35"/>
+</svg>`;
+}
+
+/** Escape a string for an XML attribute value. */
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Lighten (positive) or darken (negative) a #rrggbb colour. */
+function shade(hex, amount) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex).trim());
+  if (!m) return hex;
+  const chans = [m[1], m[2], m[3]].map((part) => {
+    const n = Number.parseInt(part, 16);
+    const next = amount < 0 ? n * (1 + amount) : n + (255 - n) * amount;
+    return Math.max(0, Math.min(255, Math.round(next)))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${chans.join('')}`;
+}
+
+/* ── descriptors ────────────────────────────────────────────────────────── */
+
+/** Human label for the five slider banks + picks. */
+export function describe(config = {}) {
+  const cfg = config || {};
+  return {
+    blend: pick(HEAD_BLENDS, clamp(cfg.headBlend, 0, 9, 4)),
+    hair: pick(HAIR_STYLES, clamp(cfg.hairOverlay, 0, 12, 3)),
+    skin: `${pick(SKIN_TONES, clamp(cfg.skin, 0, 9, 5))}`,
+    features: pick(FEATURE_BANK, clamp(cfg.features, 0, 12, 2)),
+    clothing: pick(CLOTHING_TIERS, clamp(cfg.clothingTier, 0, 5, 2)).name,
+    archetype: cfg.archetype || 'fixer',
+    district: cfg.district || 'k-9 yards',
+    voice: cfg.voice || 'gravel',
+  };
+}
+
+/**
+ * Compact monospace matrix used on gallery cards and ledger rows.
+ * @param {Object} config
+ * @param {boolean} [withTags]
+ * @returns {string}
+ */
+export function matrixSummary(config = {}, withTags = true) {
+  const cfg = config || {};
+  const lineOne = `head ${pad(cfg.headBlend)}   mix ${pad(cfg.blendMix, 3)}`;
+  const lineTwo = `hair ${pad(cfg.hairOverlay)}   skin ${pad(cfg.skin)}`;
+  const lineThree = `feat ${pad(cfg.features)}   tier ${pad(cfg.clothingTier)}`;
+  if (!withTags) return [lineOne, lineTwo, lineThree].join('\n');
+  return [lineOne, lineTwo, lineThree, `${cfg.archetype || 'fixer'} · ${cfg.district || 'k-9 yards'}`].join('\n');
+}
+
+function pad(value, width = 2) {
+  const n = Number(value);
+  return String(Number.isFinite(n) ? n : 0).padStart(width, '0');
+}

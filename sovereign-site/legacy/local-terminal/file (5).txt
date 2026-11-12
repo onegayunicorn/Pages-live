@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SOVEREIGN — native container manifest.
+
+  Deliberate omissions, each for a reason:
+
+  · android.permission.INTERNET is NOT declared. This build physically cannot
+    reach the network. WebViewAssetLoader responses are local and do not need
+    it, so "offline" is enforced by the permission model rather than by trust.
+
+  · android.permission.RECEIVE_BOOT_COMPLETED is NOT declared. Your draft had
+    it, but a boot permission with no <receiver android:name="…BOOT_COMPLETED">
+    behind it does nothing at runtime while still showing up in the app's
+    permission list under "Other". If you later add an autostart service,
+    re-add the permission *together with* the receiver in the same change.
+
+  · The `package` attribute is NOT declared. AGP 8 moved it to
+    `namespace = "com.sovereign.workspace"` in app/build.gradle.kts. Leaving
+    `package` in the manifest on AGP 8 is a hard build error.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      No <uses-permission> block. Root escalation does not go through the
+      permission model: HardwareBridge/PtyShell invoke `su` as an ordinary
+      child process, and the su binary (Magisk / KernelSU) authorises it.
+      Requesting INTERNET here would be the only way to leak the vault, so
+      it stays absent.
+    -->
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Sovereign"
+        android:largeHeap="false"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Sovereign"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|navigation">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

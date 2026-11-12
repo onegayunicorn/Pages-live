@@ -1,0 +1,2789 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="sovereign">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sovereign v5 — PWA · NDK · SDK · IDE</title>
+<style>
+:root{--bg:#0a0f17;--p:#0f1723;--p2:#131d2b;--l:#22303f;--ls:#1a2634;--t:#e8eef6;--m:#8595a8;--f:#5b6b7d;--g:#37e06b;--c:#5fc8e6;--a:#eeb14b;--r:#fa6a7a;--v:#b878ff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+[data-theme=midnight]{--bg:#06111f;--p:#0c1d30;--p2:#102640;--l:#24405b;--ls:#18304a;--g:#54d6ff;--c:#9bdbff}
+[data-theme=amber]{--bg:#120e09;--p:#1b150e;--p2:#241c12;--l:#3f2e19;--ls:#2e2113;--g:#ffbf4a;--c:#f0d18a;--a:#ffbf4a}
+[data-theme=violet]{--bg:#0f0b17;--p:#17101f;--p2:#1f1629;--l:#3a2a4f;--ls:#2a1f3b;--g:#b878ff;--c:#8be0f0}
+[data-theme=paper]{color-scheme:light;--bg:#eef2f4;--p:#fff;--p2:#f6f9fa;--l:#d3dde1;--ls:#e3eaec;--t:#152027;--m:#5c6a72;--f:#8b969b;--g:#0a7d46;--c:#146f92;--a:#9a6608;--r:#bd3644;--v:#6b3fb8}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--t);font:13px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;background:var(--p);border-bottom:1px solid var(--l);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:7px;font:800 12px var(--sans);letter-spacing:.1em;white-space:nowrap}
+.bm{display:grid;place-items:center;width:27px;height:27px;border:1px solid color-mix(in srgb,var(--g) 55%,var(--l));border-radius:8px;background:color-mix(in srgb,var(--g) 12%,transparent);color:var(--g);font:700 11px var(--mono)}
+.brand i{color:var(--g);font-style:normal}
+.tabs{display:flex;align-items:center;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{padding:6px 10px;border-radius:7px;color:var(--m);font:11px var(--mono);white-space:nowrap;border:1px solid transparent}
+.tabs button:hover{color:var(--t);background:var(--p2)}
+.tabs button.on{color:var(--g);border-color:var(--l);background:var(--bg)}
+.hact{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn{border:1px solid var(--l);border-radius:7px;background:var(--p2);padding:6px 10px;font-size:11px;font-weight:600;transition:.12s;white-space:nowrap}
+.btn:hover{border-color:color-mix(in srgb,var(--g) 55%,var(--l));color:var(--g)}
+.btn.p{background:linear-gradient(100deg,var(--g),color-mix(in srgb,var(--g) 62%,#0a8));color:#06120a;border-color:transparent}
+.btn.p:hover{color:#06120a;filter:brightness(1.07)}
+.btn.sm{padding:4px 8px;font-size:10px}.btn.t{border-color:transparent;background:none;padding:6px 8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0;overflow:hidden}
+#viewpane{overflow-y:auto;overflow-x:hidden;min-height:0;padding:12px 14px 24px}
+.view{display:none}.view.on{display:block}
+.rail{border-left:1px solid var(--l);background:var(--p);display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.rh{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;border-bottom:1px solid var(--ls);background:var(--p2);font:9px var(--mono);letter-spacing:.09em;color:var(--f);flex-shrink:0}
+.rh .t2{color:var(--c)}.rh .sp{margin-left:auto}
+h2.sect{font:800 11px var(--mono);letter-spacing:.13em;color:var(--f);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+h2.sect:first-child{margin-top:0}
+h2.sect::after{content:"";flex:1;height:1px;background:var(--ls)}
+.grid{display:grid;gap:9px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
+.card{border:1px solid var(--ls);border-radius:10px;background:var(--p);padding:10px 11px;min-width:0}
+.card .lab{display:flex;justify-content:space-between;align-items:center;font:8.5px var(--mono);letter-spacing:.09em;color:var(--f);gap:6px}
+.card .lab span{color:var(--c)}
+.card b{display:block;font:700 19px var(--mono);margin-top:4px;letter-spacing:-.02em;line-height:1.15}
+.card b small{font:600 10px var(--mono);color:var(--m);margin-left:2px}
+.card .sub{font-size:9px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.bar{height:3px;background:var(--l);border-radius:99px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;width:2%;background:var(--g);transition:width .35s ease}
+.chip{display:inline-flex;align-items:center;gap:4px;font:9px var(--mono);padding:2px 7px;border-radius:99px;border:1px solid var(--l);color:var(--m);white-space:nowrap}
+.chip.ok{color:var(--g);border-color:color-mix(in srgb,var(--g) 45%,var(--l));background:color-mix(in srgb,var(--g) 9%,transparent)}
+.chip.warn{color:var(--a);border-color:color-mix(in srgb,var(--a) 45%,var(--l));background:color-mix(in srgb,var(--a) 9%,transparent)}
+.chip.no{color:var(--r);border-color:color-mix(in srgb,var(--r) 45%,var(--l));background:color-mix(in srgb,var(--r) 9%,transparent)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);display:inline-block;flex-shrink:0;box-shadow:0 0 7px color-mix(in srgb,var(--g) 70%,transparent)}
+.mtx{width:100%;border-collapse:collapse;font-size:11px}
+.mtx th{text-align:left;font:8.5px var(--mono);letter-spacing:.09em;color:var(--f);padding:6px 8px;border-bottom:1px solid var(--l);font-weight:400}
+.mtx td{padding:6px 8px;border-bottom:1px solid var(--ls);vertical-align:top;color:var(--m)}
+.mtx td:first-child{color:var(--t);font-weight:600}
+.mtx tr:last-child td{border-bottom:0}
+.mtx code{font:10px var(--mono);color:var(--c)}
+.note{border:1px solid var(--ls);border-radius:8px;background:var(--p2);padding:9px 10px;font-size:10.5px;line-height:1.65;color:var(--m)}
+.note b{color:var(--t);display:block;margin-bottom:3px;font-size:11px}
+.note.warn{border-color:color-mix(in srgb,var(--a) 40%,var(--ls));background:color-mix(in srgb,var(--a) 6%,var(--p2))}
+.note code{font:9.5px var(--mono);color:var(--c);background:var(--bg);padding:1px 4px;border-radius:3px}
+pre.code{margin:0;padding:9px 10px;border:1px solid var(--ls);border-radius:8px;background:var(--bg);font:10px/1.6 var(--mono);color:var(--m);overflow:auto;max-height:300px;white-space:pre;tab-size:2}
+.stage{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--ls);border-radius:8px;background:var(--p2);margin-bottom:5px}
+.stage .num{font:8px var(--mono);color:var(--f);width:16px}
+.stage .nm{font:600 11px var(--sans);flex:1;min-width:0}
+.stage .nm small{display:block;font:9px var(--mono);color:var(--f);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage .st{font:8px var(--mono);color:var(--f);letter-spacing:.06em}
+.stage.done{border-color:color-mix(in srgb,var(--g) 32%,var(--ls))}.stage.done .st{color:var(--g)}
+.stage.run{border-color:color-mix(in srgb,var(--c) 42%,var(--ls))}.stage.run .st{color:var(--c);animation:pul 1s infinite}
+.stage.warn .st{color:var(--a)}
+.stage.err{border-color:color-mix(in srgb,var(--r) 42%,var(--ls))}.stage.err .st{color:var(--r)}
+@keyframes pul{50%{opacity:.35}}
+.blog{height:130px;overflow:auto;margin-top:8px;padding:8px;border:1px solid var(--ls);border-radius:8px;background:var(--bg);font:9.5px/1.6 var(--mono);color:var(--m);white-space:pre-wrap}
+.art{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--ls);border-radius:8px;background:var(--p2);margin-bottom:5px}
+.art .nm{font:10px var(--mono);color:var(--c);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.art .sz{font:9px var(--mono);color:var(--f);white-space:nowrap}
+.out{height:calc(100vh - 262px);min-height:200px;overflow:auto;padding:10px 12px;font:11px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--ls);border-radius:10px}
+.out div{min-height:1px}
+.o-ok{color:var(--g)}.o-err{color:var(--r)}.o-warn{color:var(--a)}.o-dim{color:var(--f)}.o-cmd{color:var(--c)}
+.trow{display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 9px;border:1px solid var(--l);border-radius:9px;background:var(--p2)}
+.prompt{font:11px var(--mono);color:var(--g);white-space:nowrap}
+#tin{flex:1;min-width:0;border:0;background:none;color:var(--t);outline:0;font:11px var(--mono);padding:3px 0}
+.run{width:28px;height:24px;border:1px solid color-mix(in srgb,var(--g) 40%,var(--l));border-radius:6px;background:color-mix(in srgb,var(--g) 10%,transparent);color:var(--g);font-size:11px}
+.quick{display:flex;gap:4px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.qc{white-space:nowrap;border:1px solid var(--l);border-radius:99px;color:var(--c);padding:3px 9px;font:9.5px var(--mono);background:var(--p2)}
+.qc:hover{border-color:var(--c);background:var(--bg)}
+.mrow{display:flex;align-items:center;gap:8px;padding:5px 0;font:10px var(--mono);border-bottom:1px solid var(--ls)}
+.mrow:last-child{border-bottom:0}
+.mrow .k{color:var(--f);width:88px;flex-shrink:0;font-size:9px;letter-spacing:.05em}
+.mrow .v{color:var(--t);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .v.g{color:var(--g)}
+canvas.spark{width:100%;height:44px;display:block;margin-top:6px;border-radius:6px;background:var(--bg)}
+.layer{border:1px solid var(--ls);border-radius:8px;background:var(--p2);padding:8px 10px;text-align:center}
+.layer b{display:block;font:700 11px var(--mono);color:var(--t)}
+.layer small{display:block;font:9px var(--mono);color:var(--f);margin-top:2px}
+.layer.a{border-color:color-mix(in srgb,var(--g) 40%,var(--ls))}
+.layer.b{border-color:color-mix(in srgb,var(--c) 40%,var(--ls))}
+.layer.c{border-color:color-mix(in srgb,var(--a) 40%,var(--ls))}
+.layer.d{border-color:color-mix(in srgb,var(--v) 45%,var(--ls))}
+.arrow{text-align:center;font:11px var(--mono);color:var(--f);line-height:1.1;margin:2px 0}
+dialog{border:1px solid var(--l);border-radius:12px;background:var(--p);color:var(--t);padding:0;width:min(760px,calc(100vw - 20px));max-height:min(86vh,760px);overflow:auto;box-shadow:0 24px 70px #000a}
+dialog::backdrop{background:#04070bcc;backdrop-filter:blur(3px)}
+.dlg{padding:16px;position:relative}
+.dlg h2{font-size:15px;margin:2px 0 8px}
+.x{position:absolute;right:9px;top:7px;width:24px;height:24px;border:1px solid var(--l);border-radius:5px;color:var(--m);font-size:14px}
+.x:hover{color:var(--r)}
+.lbl{display:block;font:9px var(--mono);letter-spacing:.08em;color:var(--f);margin:10px 0 4px}
+.in{width:100%;border:1px solid var(--l);border-radius:7px;background:var(--bg);color:var(--t);padding:7px 9px;outline:0;font:11px var(--mono)}
+textarea.in{min-height:300px;resize:vertical;line-height:1.6}
+.da{display:flex;justify-content:flex-end;gap:6px;margin-top:14px}
+.toasts{position:fixed;right:10px;bottom:36px;z-index:60;display:grid;gap:5px;max-width:min(340px,92vw)}
+.toast{border:1px solid color-mix(in srgb,var(--g) 45%,var(--l));background:var(--p2);border-radius:7px;padding:7px 11px;font-size:10.5px;box-shadow:0 8px 26px #0008}
+.toast.e{border-color:var(--r)}
+footer{display:flex;align-items:center;gap:11px;height:27px;padding:0 12px;background:var(--p);border-top:1px solid var(--l);font:9px var(--mono);color:var(--f);flex-shrink:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+footer::-webkit-scrollbar{display:none}footer b{font-weight:400;color:var(--m)}
+.only-mob{display:none}
+#v-ide{padding:0}
+.idewrap{display:flex;flex-direction:column;height:calc(100vh - 75px)}
+.idebar{display:flex;align-items:center;gap:8px;height:26px;padding:0 12px;background:var(--p);border-bottom:1px solid var(--ls);font:9px var(--mono);color:var(--f);flex-shrink:0}
+.idebar b{font-weight:400;color:var(--m)}
+#ideFrame{flex:1;width:100%;min-height:0;border:0;background:var(--bg);display:block}
+@media(max-width:980px){
+ main{grid-template-columns:1fr}
+ .rail{position:fixed;inset:48px 0 27px 0;z-index:40;transform:translateX(100%);transition:transform .22s ease;border-left:0}
+ .rail.open{transform:none}
+ .only-mob{display:inline-block}
+ .brand b{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="bm">›_</span><span>SOVEREIGN<i>.</i></span><b style="font:800 9px var(--mono);color:var(--f)">v5·v4</b></div>
+  <nav class="tabs" id="tabs">
+    <button data-t="dash" class="on">Dashboard</button>
+    <button data-t="term">Terminal</button>
+    <button data-t="ide">IDE</button>
+    <button data-t="sdk">SDK / NDK</button>
+    <button data-t="build">Build</button>
+    <button data-t="bridge">Bridge</button>
+    <button data-t="kit">Kit</button>
+  </nav>
+  <div class="hact">
+    <button class="btn sm only-mob" id="railB">◎</button>
+    <button class="btn" id="installBtn">Install</button>
+    <button class="btn p" id="deliverBtn">Deliver →</button>
+  </div>
+</header>
+
+<main>
+  <div id="viewpane">
+
+    <section class="view on" id="v-dash">
+      <h2 class="sect">LIVE TELEMETRY — MEASURED IN THIS BROWSER</h2>
+      <div class="grid g4" id="dashCards"></div>
+      <div class="grid g2" style="margin-top:9px">
+        <div class="card">
+          <div class="lab">FRAME RATE <span id="fpsLive">—</span></div>
+          <b id="fpsBig">— <small>fps</small></b>
+          <div class="sub">requestAnimationFrame · rolling 60 samples</div>
+          <canvas class="spark" id="spFps" width="600" height="88"></canvas>
+        </div>
+        <div class="card">
+          <div class="lab">JS HEAP <span id="heapLive">—</span></div>
+          <b id="heapBig">— <small>MB</small></b>
+          <div class="sub" id="heapSub">performance.memory</div>
+          <canvas class="spark" id="spHeap" width="600" height="88"></canvas>
+        </div>
+      </div>
+      <h2 class="sect">DEVICE PROFILE — DRIVES THE NDK ABI TARGET</h2>
+      <div class="card"><div id="profile"></div></div>
+      <h2 class="sect">PWA STATE</h2>
+      <div class="grid g2">
+        <div class="card">
+          <div class="lab">INSTALLABILITY <span id="pwaState">checking</span></div>
+          <div class="mrow"><span class="k">DISPLAY</span><span class="v" id="pDisp">—</span></div>
+          <div class="mrow"><span class="k">MANIFEST</span><span class="v" id="pMan">—</span></div>
+          <div class="mrow"><span class="k">SERVICE WRK</span><span class="v" id="pSw">—</span></div>
+          <div class="mrow"><span class="k">PROMPT</span><span class="v" id="pPrompt">—</span></div>
+          <div class="mrow"><span class="k">SECURE CTX</span><span class="v" id="pSec">—</span></div>
+        </div>
+        <div class="note warn"><b>Honest constraint</b>A browser cannot compile an APK. This dashboard does two real things instead: it generates a complete buildable Android project plus Termux build/sign scripts, and it hands you the whole kit as a ZIP. The final <code>.apk</code> comes from <code>build-apk.sh</code> on-device, or Gradle on any host.</div>
+      </div>
+    </section>
+
+    <section class="view" id="v-term">
+      <h2 class="sect">SOVEREIGN SHELL — VIRTUAL FS + REAL BROWSER APIS</h2>
+      <div class="quick" id="quick"></div>
+      <div class="out" id="out"></div>
+      <form class="trow" id="tform" autocomplete="off">
+        <label class="prompt" for="tin">PS <span id="cwd">~</span>&gt;</label>
+        <input id="tin" type="text" spellcheck="false" autocomplete="off" placeholder="type a command — or help">
+        <button class="run" type="submit" aria-label="Run">↵</button>
+      </form>
+    </section>
+
+    <section class="view" id="v-ide">
+      <div class="idewrap">
+        <div class="idebar"><span>IDE — SOVEREIGN V4 WORKSPACE</span><span style="margin-left:auto" id="ideState">not mounted</span></div>
+        <iframe id="ideFrame" title="Sovereign v4 IDE workspace" allow="clipboard-write"></iframe>
+      </div>
+    </section>
+
+    <section class="view" id="v-sdk">
+      <h2 class="sect">CAPABILITY MATRIX — WHAT IS ACTUALLY POSSIBLE</h2>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="mtx"><thead><tr><th>CAPABILITY</th><th>LAYER</th><th>STATUS</th><th>NOTE</th></tr></thead><tbody id="mtxBody"></tbody></table>
+      </div>
+      <h2 class="sect">ANDROID SDK — TARGET CONFIG</h2>
+      <div class="grid g3">
+        <div class="card"><div class="lab">ABI TARGET <span>ndk</span></div><b id="abiBig">—</b><div class="sub" id="abiSub">detected at runtime</div></div>
+        <div class="card"><div class="lab">MIN SDK <span>api</span></div><b>24<div class="sub">Android 7.0 · WebView + JNI</div></b></div>
+        <div class="card"><div class="lab">TARGET SDK <span>api</span></div><b>34<div class="sub">Android 14</div></b></div>
+        <div class="card"><div class="lab">NDK API <span>r26</span></div><b>24<div class="sub">arm64-v8a · armeabi-v7a</div></b></div>
+      </div>
+      <h2 class="sect">MODULES</h2>
+      <div class="grid g2" id="mods"></div>
+      <h2 class="sect">NATIVE BRIDGE SOURCE</h2>
+      <div class="grid g2">
+        <div><div class="lbl">android/app/src/main/cpp/pty_engine.c</div><pre class="code" id="preC"></pre></div>
+        <div><div class="lbl">android/app/src/main/cpp/CMakeLists.txt</div><pre class="code" id="preCMAKE"></pre></div>
+      </div>
+      <div class="da" style="justify-content:flex-start;margin-top:10px">
+        <button class="btn" id="regenC">↻ Regenerate for detected ABI</button>
+        <button class="btn" id="openC">✎ Open in editor</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-build">
+      <h2 class="sect">APK PIPELINE — PLAN → PROJECT → SIGN → DELIVER</h2>
+      <div class="grid g2" style="align-items:start">
+        <div>
+          <div id="stages"></div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button class="btn p" id="runBtn" style="flex:1">Run pipeline →</button>
+            <button class="btn" id="resetPipe">Reset</button>
+          </div>
+          <div class="blog" id="blog">Pipeline output appears here.</div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:9px">
+            <div class="lab">ARTIFACTS <span id="artCount">0</span></div>
+            <div id="arts" style="margin-top:7px"><div class="sub">No artifacts yet — run the pipeline.</div></div>
+          </div>
+          <div class="note"><b>What each stage really does</b><code>manifest</code> builds JSON + real canvas PNG icons · <code>sw</code> emits the service-worker source · <code>gradle</code> writes the Android project · <code>ndk</code> writes JNI + CMake for your ABI · <code>dex</code> and <code>sign</code> emit scripts that need a host with JDK/aapt/apksigner · <code>deliver</code> zips the kit and returns SHA-256.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-bridge">
+      <h2 class="sect">TERMUX ↔ ANDROID — FOUR LAYERS</h2>
+      <div class="card">
+        <div class="layer a"><b>1 · TERMINAL UI</b><small>keyboard input → PTY master · ioctl TIOCSWINSZ</small></div>
+        <div class="arrow">↓ write()</div>
+        <div class="layer b"><b>2 · PTY PAIR</b><small>/dev/ptmx → /dev/pts/N · posix_openpt · grantpt · unlockpt · forkpty</small></div>
+        <div class="arrow">↓ fork + execve</div>
+        <div class="layer c"><b>3 · ISOLATED ROOT</b><small>PRoot / prefix · /data/data/com.termux/files/usr → /bin /usr /lib</small></div>
+        <div class="arrow">↓ syscall</div>
+        <div class="layer d"><b>4 · KERNEL</b><small>/sys · /proc · SELinux · device drivers</small></div>
+      </div>
+      <h2 class="sect">GENERATORS</h2>
+      <div class="grid g2" id="gens"></div>
+      <h2 class="sect">GENERATED OUTPUT</h2>
+      <pre class="code" id="genOut">Pick a generator above.</pre>
+      <h2 class="sect">PRIVILEGE MODEL</h2>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="mtx"><thead><tr><th>MODE</th><th>REACH</th><th>REQUIREMENT</th><th>RISK</th></tr></thead><tbody>
+          <tr><td>Termux:API</td><td>Camera, SMS, clipboard, sensors, battery, TTS, notifications</td><td><span class="chip ok">no root</span></td><td><span class="chip warn">low</span></td></tr>
+          <tr><td>am broadcast</td><td>Intents to any exported receiver/activity</td><td><span class="chip ok">no root</span></td><td><span class="chip warn">low</span></td></tr>
+          <tr><td>PRoot</td><td>Fake rootfs, apt, most CLI tools</td><td><span class="chip ok">no root</span></td><td><span class="chip warn">low</span></td></tr>
+          <tr><td>sysfs write</td><td>LEDs, brightness, thermal, governor</td><td><span class="chip no">root</span> + permissive</td><td><span class="chip no">high</span></td></tr>
+          <tr><td>Raw kernel</td><td>Driver ioctls, /dev/mem</td><td><span class="chip no">root</span> + unlocked</td><td><span class="chip no">critical</span></td></tr>
+        </tbody></table>
+      </div>
+    </section>
+
+    <section class="view" id="v-kit">
+      <h2 class="sect">DELIVERY — THE KIT</h2>
+      <div class="grid g2" style="align-items:start">
+        <div>
+          <div class="card">
+            <div class="lab">SOVEREIGN-PWA.zip <span id="kitState">not built</span></div>
+            <div class="sub" id="kitMeta">index.html · manifest.json · sw.js · icons · android/ · bridge/ · build-apk.sh</div>
+            <canvas id="iconPrev" width="96" height="96" style="margin-top:9px;border-radius:9px;border:1px solid var(--l)"></canvas>
+            <div class="mrow"><span class="k">SHA-256</span><span class="v" id="kitSha">—</span></div>
+            <div class="mrow"><span class="k">SIZE</span><span class="v" id="kitSz">—</span></div>
+            <div class="mrow"><span class="k">FILES</span><span class="v" id="kitN">—</span></div>
+            <div class="da" style="justify-content:flex-start">
+              <button class="btn p" id="zipBtn">↓ Download kit</button>
+              <button class="btn" id="hashBtn">Recompute hash</button>
+            </div>
+          </div>
+          <div class="note warn" style="margin-top:9px"><b>Install path</b>Serve the unzipped folder over any static HTTPS host, open it in Chrome, then Install app. Manifest and service worker must share origin and scope — a Blob-URL manifest cannot register a service worker. That is a platform rule, not a bug.</div>
+        </div>
+        <div class="card">
+          <div class="lab">BUILD ON DEVICE — TERMUX <span>~4 min</span></div>
+          <pre class="code" id="termuxQuick"></pre>
+          <button class="btn sm" id="copyQ" style="margin-top:8px">Copy commands</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <aside class="rail" id="rail">
+    <div class="rh"><span class="t2">SYSTEM</span><span class="sp"></span></div>
+    <div style="padding:8px 9px" id="sysList"></div>
+    <div class="rh" style="border-top:1px solid var(--l)"><span class="t2">SAFETY</span><span class="sp"></span><span id="safety">read-only</span></div>
+    <div style="padding:9px">
+      <div class="mrow"><span class="k">WRITES</span><span class="v" id="mWrites">0 sysfs</span></div>
+      <div class="mrow"><span class="k">SHELL</span><span class="v">virtual only</span></div>
+      <div class="mrow"><span class="k">NETWORK</span><span class="v g">outbound opt-in</span></div>
+      <div class="note" style="margin-top:9px;font-size:9.5px">No sysfs path is written from this page. Root-only operations are emitted as scripts for you to inspect and run yourself.</div>
+    </div>
+    <div class="rh" style="border-top:1px solid var(--l)"><span class="t2">EVENT LOG</span><span class="sp"></span><span id="logN">0</span></div>
+    <div id="logList" style="padding:6px 9px 14px;font:9px/1.7 var(--mono);color:var(--m)"></div>
+  </aside>
+</main>
+
+<footer>
+  <span><i class="dot"></i> LOCAL FIRST</span>
+  <span>state <b id="sVer">v5 · ide v4</b></span>
+  <span id="sSt">storage —</span>
+  <span id="sNet">net —</span>
+  <span id="sCmd">0 commands</span>
+  <span style="margin-left:auto" id="sPersist">persisted</span>
+</footer>
+
+<dialog id="edDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2 id="edTitle">Edit file</h2>
+  <label class="lbl" for="edPath">PATH</label><input id="edPath" class="in" type="text" spellcheck="false">
+  <label class="lbl" for="edBody">CONTENTS</label><textarea id="edBody" class="in" spellcheck="false"></textarea>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="edSave" type="button">Save</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Settings</h2>
+  <label class="lbl" for="themeSel">THEME</label>
+  <select id="themeSel" class="in"><option value="sovereign">Sovereign Green</option><option value="midnight">Midnight Blue</option><option value="amber">Amber Terminal</option><option value="violet">Violet Circuit</option><option value="paper">Paper Light</option></select>
+  <label class="lbl" for="fontSel">TERMINAL FONT SIZE</label>
+  <select id="fontSel" class="in"><option value="10">10 px</option><option value="11">11 px</option><option value="12">12 px</option><option value="13">13 px</option></select>
+  <label class="lbl" style="display:flex;align-items:center;gap:6px"><input id="glowT" type="checkbox"> Accent glow</label>
+  <p class="note" style="margin-top:10px">Theme applies to both shells — the v5 dashboard and the v4 IDE page.</p>
+  <div class="da"><button class="btn" value="cancel">Close</button><button class="btn p" type="button" id="wipeBtn">Reset workspace</button></div>
+</form></dialog>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- Part 2 fills this. Empty for now → the IDE tab loads ide.html instead. -->
+<template id="v4doc"></template>
+
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function bytes(n){if(n==null)return'—';if(!n)return'0 B';var u=['B','KB','MB','GB'],i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));return (n/Math.pow(1024,i)).toFixed(i?1:0)+' '+u[i]}
+function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s}
+var ENC=new TextEncoder();
+
+var Store={ok:true,get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){this.ok=false;return d}},
+ set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){this.ok=false;return false}},
+ del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+function makeIcon(size){
+ var c=document.createElement('canvas');c.width=c.height=size;
+ var x=c.getContext('2d'),acc='#37e06b';
+ var g=x.createLinearGradient(0,0,size,size);g.addColorStop(0,'#13202f');g.addColorStop(1,'#080d14');
+ x.fillStyle=g;x.fillRect(0,0,size,size);
+ x.strokeStyle=acc;x.globalAlpha=.2;x.lineWidth=Math.max(1,size*.01);
+ for(var i=1;i<5;i++){x.beginPath();x.moveTo(0,size*i/5);x.lineTo(size,size*i/5);x.stroke()}
+ x.globalAlpha=1;x.strokeStyle=acc;x.lineWidth=Math.max(2,size*.038);
+ x.beginPath();x.arc(size/2,size/2,size*.325,0,Math.PI*2);x.stroke();
+ x.fillStyle=acc;x.font='700 '+(size*.40)+'px ui-monospace,monospace';
+ x.textAlign='center';x.textBaseline='middle';x.fillText('\u203A_',size*.5,size*.525);
+ return c.toDataURL('image/png');
+}
+function b64ToU8(url){var b=atob(String(url).split(',')[1]||''),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+
+var CRCT=(function(){var t=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function crc32(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+ var parts=[],cen=[],off=0,i;
+ for(i=0;i<files.length;i++){
+  var f=files[i],nb=ENC.encode(f.name),data=f.data,crc=crc32(data);
+  var lh=new Uint8Array(30),dv=new DataView(lh.buffer);
+  dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0,true);
+  dv.setUint16(8,0,true);dv.setUint16(10,0,true);dv.setUint16(12,0,true);
+  dv.setUint32(14,crc,true);dv.setUint32(18,data.length,true);dv.setUint32(22,data.length,true);
+  dv.setUint16(26,nb.length,true);dv.setUint16(28,0,true);
+  parts.push(lh,nb,data);
+  var ch=new Uint8Array(46),cv=new DataView(ch.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+  cv.setUint16(8,0,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,0,true);
+  cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+  cv.setUint16(28,nb.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);
+  cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,off,true);
+  cen.push(ch,nb);
+  off+=30+nb.length+data.length;
+ }
+ var cdSize=0;for(i=0;i<cen.length;i++)cdSize+=cen[i].length;
+ var end=new Uint8Array(22),ev=new DataView(end.buffer);
+ ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);
+ ev.setUint32(12,cdSize,true);ev.setUint32(16,off,true);ev.setUint16(20,0,true);
+ return new Blob(parts.concat(cen,[end]),{type:'application/zip'});
+}
+
+function fPwaShell(){return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="theme-color" content="#0a0f17">\n<link rel="manifest" href="manifest.json">\n<link rel="icon" href="icon-192.png">\n<title>Sovereign PWA</title>\n<style>body{margin:0;background:#0a0f17;color:#e8eef6;font:16px/1.6 system-ui;display:grid;place-items:center;min-height:100vh}main{text-align:center;padding:24px}h1{font-size:30px;letter-spacing:-.02em}b{color:#37e06b}p{color:#8595a8;max-width:420px}</style></head>\n<body><main><h1>Sovereign <b>PWA</b></h1>\n<p>Installed shell. Replace this file with your dashboard, or point the service worker at your build output.</p>\n<p id="s" style="font:12px ui-monospace,monospace;color:#5b6b7d">checking install state</p></main>\n<script>\nif(matchMedia("(display-mode: standalone)").matches){document.getElementById("s").textContent="running standalone"}\nif("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}\n<\/script></body></html>\n';}
+function fManifest(){
+ return JSON.stringify({
+  name:'Sovereign PWA',short_name:'Sovereign',start_url:'./',scope:'./',
+  display:'standalone',display_override:['window-controls-overlay','standalone','minimal-ui'],
+  background_color:'#0a0f17',theme_color:'#0a0f17',
+  description:'Local-first dashboard with a PWA runtime and Android build kit.',
+  icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
+         {src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},
+         {src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}],
+  categories:['developer','productivity'],
+  shortcuts:[{name:'Terminal',url:'./?view=term'},{name:'IDE',url:'./?view=ide'},{name:'Build',url:'./?view=build'}]
+ },null,2)+'\n';
+}
+function fSW(){return "/* Sovereign service worker — cache-first shell */\nvar CACHE='sovereign-v5';\nvar SHELL=['./','./index.html','./ide.html','./manifest.json','./icon-192.png','./icon-512.png'];\n\nself.addEventListener('install',function(e){\n  self.skipWaiting();\n  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL).catch(function(){})}));\n});\n\nself.addEventListener('activate',function(e){\n  e.waitUntil(caches.keys().then(function(ks){\n    return Promise.all(ks.filter(function(k){return k!==CACHE}).map(function(k){return caches.delete(k)}));\n  }).then(function(){return self.clients.claim()}));\n});\n\nself.addEventListener('fetch',function(e){\n  var r=e.request;\n  if(r.method!=='GET')return;\n  if(new URL(r.url).origin!==location.origin)return;\n  if(r.mode==='navigate'){\n    e.respondWith(fetch(r).catch(function(){return caches.match('./index.html')}));\n    return;\n  }\n  e.respondWith(caches.match(r).then(function(hit){\n    return hit||fetch(r).then(function(res){\n      var copy=res.clone();\n      caches.open(CACHE).then(function(c){c.put(r,copy)});\n      return res;\n    });\n  }));\n});\n";}
+function fBuildGradle(abi){return "plugins { id 'com.android.application' }\n\nandroid {\n    namespace 'ai.paean.sovereign'\n    compileSdk 34\n\n    defaultConfig {\n        applicationId 'ai.paean.sovereign'\n        minSdk 24\n        targetSdk 34\n        versionCode 5\n        versionName '5.0.0'\n        ndk { abiFilters '"+abi+"' }\n        externalNativeBuild {\n            cmake {\n                arguments '-DANDROID_STL=c++_static'\n                cppFlags '-O2 -fvisibility=hidden'\n            }\n        }\n    }\n\n    externalNativeBuild {\n        cmake {\n            path 'src/main/cpp/CMakeLists.txt'\n            version '3.22.1'\n        }\n    }\n\n    buildTypes {\n        release {\n            minifyEnabled true\n            shrinkResources true\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n        }\n    }\n\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n\ndependencies { implementation 'androidx.appcompat:appcompat:1.6.1' }\n";}
+function fAndroidManifest(){return '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n\n    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application\n        android:allowBackup="false"\n        android:icon="@mipmap/ic_launcher"\n        android:label="Sovereign"\n        android:usesCleartextTraffic="false">\n\n        <activity\n            android:name=".MainActivity"\n            android:exported="true"\n            android:configChanges="orientation|screenSize|keyboardHidden"\n            android:theme="@style/Theme.AppCompat.NoActionBar">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n';}
+function fMainActivity(){return "package ai.paean.sovereign;\n\nimport android.os.Bundle;\nimport android.webkit.*;\nimport androidx.appcompat.app.AppCompatActivity;\n\npublic class MainActivity extends AppCompatActivity {\n\n    private WebView web;\n\n    @Override\n    protected void onCreate(Bundle b) {\n        super.onCreate(b);\n        web = new WebView(this);\n        setContentView(web);\n\n        WebSettings s = web.getSettings();\n        s.setJavaScriptEnabled(true);\n        s.setDomStorageEnabled(true);\n        s.setAllowFileAccess(false);\n        s.setMediaPlaybackRequiresUserGesture(false);\n\n        web.setWebViewClient(new WebViewClient());\n        web.addJavascriptInterface(new Bridge(), \"Sovereign\");\n        web.loadUrl(\"file:///android_asset/index.html\");\n    }\n\n    /* Native half of the bridge — allow-listed calls only. */\n    public class Bridge {\n        @JavascriptInterface public String abi() { return android.os.Build.SUPPORTED_ABIS[0]; }\n        @JavascriptInterface public String sdk() { return String.valueOf(android.os.Build.VERSION.SDK_INT); }\n        @JavascriptInterface public String device() { return android.os.Build.MANUFACTURER + \" \" + android.os.Build.MODEL; }\n        @JavascriptInterface public boolean ptyOk() { return Native.ptyProbe() == 0; }\n    }\n\n    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }\n}\n";}
+function fNativeJava(){return "package ai.paean.sovereign;\n\npublic final class Native {\n    static { System.loadLibrary(\"ptyengine\"); }\n    public static native int ptyProbe();\n    public static native String sysInfo();\n}\n";}
+function fPtyEngine(abi){return "/* pty_engine.c — pseudo-terminal allocator + kernel probe\n * target ABI: "+abi+"\n *\n * The honest core of the Termux model:\n *   posix_openpt -> fork -> setsid -> open slave -> dup2 0/1/2 -> execve\n * None of this needs the Android Java layer.\n */\n\n#define _GNU_SOURCE\n#include <fcntl.h>\n#include <stdlib.h>\n#include <unistd.h>\n#include <stdio.h>\n#include <sys/ioctl.h>\n#include <jni.h>\n\nextern char **environ;\n\nstatic int spawn(const char *argv[]) {\n    int master = posix_openpt(O_RDWR | O_NOCTTY);\n    if (master < 0) return -1;\n    if (grantpt(master) || unlockpt(master)) { close(master); return -1; }\n\n    const char *slave_name = ptsname(master);\n    if (!slave_name) { close(master); return -1; }\n\n    pid_t pid = fork();\n    if (pid < 0) { close(master); return -1; }\n\n    if (pid == 0) {\n        setsid();\n        int slave = open(slave_name, O_RDWR);\n        if (slave < 0) _exit(126);\n        ioctl(slave, TIOCSCTTY, 0);\n        dup2(slave, 0); dup2(slave, 1); dup2(slave, 2);\n        if (slave > 2) close(slave);\n        close(master);\n        execve(argv[0], (char *const *)argv, environ);\n        _exit(127);\n    }\n\n    return master; /* caller reads/writes this fd */\n}\n\n/* Allow-listed sysfs reads. Writes are deliberately NOT implemented. */\nstatic const char *READONLY[] = {\n    \"/sys/class/thermal/thermal_zone0/temp\",\n    \"/sys/class/power_supply/battery/capacity\",\n    \"/proc/meminfo\",\n    \"/proc/loadavg\",\n    NULL\n};\n\nJNIEXPORT jint JNICALL\nJava_ai_paean_sovereign_Native_ptyProbe(JNIEnv *e, jclass c) {\n    (void)e; (void)c;\n    int fd = posix_openpt(O_RDWR | O_NOCTTY);\n    if (fd < 0) return -1;\n    close(fd);\n    return 0;\n}\n\nJNIEXPORT jstring JNICALL\nJava_ai_paean_sovereign_Native_sysInfo(JNIEnv *e, jclass c) {\n    (void)c;\n    char buf[256] = {0};\n    FILE *f = fopen(READONLY[1], \"r\");\n    if (f) { size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); }\n    return (*e)->NewStringUTF(e, buf);\n}\n";}
+function fCMake(abi){return "cmake_minimum_required(VERSION 3.22.1)\nproject(ptyengine C)\n\nadd_library(ptyengine SHARED pty_engine.c)\n\nfind_library(log-lib log)\ntarget_link_libraries(ptyengine ${log-lib})\n\n# ABI filter lives in app/build.gradle:\n#   ndk { abiFilters '"+abi+"' }\n# 64-bit is mandatory on Play — ship arm64-v8a first.\n";}
+function fBuildScript(){return "#!/data/data/com.termux/files/usr/bin/bash\n# build-apk.sh — build + sign Sovereign on-device.\n# usage: bash build-apk.sh\nset -euo pipefail\n\nAPP=sovereign\nSDK_MIN=24\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nOUT=\"$DIR/dist\"\nmkdir -p \"$OUT\"\n\necho \"==> tool check\"\nMISSING=0\nfor t in aapt apksigner d8 keytool zip; do\n  if command -v \"$t\" >/dev/null 2>&1; then echo \"  ok   $t\"; else echo \"  MISS $t\"; MISSING=1; fi\ndone\nif [ \"$MISSING\" = \"1\" ]; then\n  cat <<EOF\n\nInstall the missing pieces first:\n  pkg update && pkg install -y openjdk-17 aapt apksigner d8 zip\n\nIf a package is absent on your mirror, use the Gradle path instead and let\nthe Android plugin resolve the tools.\nEOF\n  exit 1\nfi\n\nif [ -z \"${ANDROID_JAR:-}\" ]; then\n  echo \"set ANDROID_JAR to your android.jar, e.g.\"\n  echo \"  export ANDROID_JAR=\\$HOME/android-sdk/platforms/android-34/android.jar\"\n  exit 1\nfi\n\necho \"==> stage assets\"\nSTAGE=\"$DIR/.stage\"\nrm -rf \"$STAGE\"; mkdir -p \"$STAGE/assets\" \"$STAGE/classes\"\ncp \"$DIR/pwa/index.html\" \"$STAGE/assets/\"\ncp \"$DIR/pwa/ide.html\" \"$STAGE/assets/\" 2>/dev/null || true\ncp \"$DIR/pwa/manifest.json\" \"$STAGE/assets/\" 2>/dev/null || true\ncp \"$DIR/pwa/sw.js\" \"$STAGE/assets/\" 2>/dev/null || true\ncp \"$DIR/pwa/icon-192.png\" \"$STAGE/assets/\" 2>/dev/null || true\ncp \"$DIR/pwa/icon-512.png\" \"$STAGE/assets/\" 2>/dev/null || true\n\necho \"==> compile java\"\njavac -source 17 -target 17 -bootclasspath \"$ANDROID_JAR\" \\\n  -d \"$STAGE/classes\" \\\n  $(find \"$DIR/android/app/src/main/java\" -name '*.java')\n\necho \"==> dex\"\nd8 --min-api $SDK_MIN --output \"$STAGE\" $(find \"$STAGE/classes\" -name '*.class')\n\necho \"==> package\"\naapt package -f -M \"$DIR/android/app/src/main/AndroidManifest.xml\" \\\n  -S \"$DIR/android/app/src/main/res\" \\\n  -A \"$STAGE/assets\" -I \"$ANDROID_JAR\" \\\n  -F \"$OUT/$APP-unsigned.apk\"\n\ncd \"$STAGE\" && zip -q \"$OUT/$APP-unsigned.apk\" classes.dex\n\nif [ ! -f \"$DIR/keystore.jks\" ]; then\n  echo \"==> generating debug keystore\"\n  keytool -genkeypair -v -keystore \"$DIR/keystore.jks\" -alias sovereign \\\n    -keyalg RSA -keysize 2048 -validity 10000 \\\n    -storepass sovereign -keypass sovereign \\\n    -dname \"CN=Sovereign, OU=PWA, O=Paean, L=Local, C=US\"\nfi\n\necho \"==> align + sign\"\nzipalign -f 4 \"$OUT/$APP-unsigned.apk\" \"$OUT/$APP-aligned.apk\" 2>/dev/null || cp \"$OUT/$APP-unsigned.apk\" \"$OUT/$APP-aligned.apk\"\napksigner sign --ks \"$DIR/keystore.jks\" --ks-pass pass:sovereign \\\n  --key-pass pass:sovereign --out \"$OUT/$APP.apk\" \"$OUT/$APP-aligned.apk\"\napksigner verify \"$OUT/$APP.apk\"\n\necho \"\"\necho \"built: $OUT/$APP.apk  ($(du -h \"$OUT/$APP.apk\" | cut -f1))\"\necho \"install: adb install -r \\\"$OUT/$APP.apk\\\"\"\n";}
+function fGradleScript(){return "#!/usr/bin/env bash\n# Gradle path — the reliable one with a JDK + Android SDK.\nset -euo pipefail\ncd \"$(dirname \"$0\")/android\"\n[ -f local.properties ] || echo \"sdk.dir=$ANDROID_HOME\" > local.properties\ngradle wrapper --gradle-version 8.6 || true\n./gradlew assembleRelease\nAPK=$(find . -name 'app-release*.apk' | head -1)\nmkdir -p ../dist && cp \"$APK\" ../dist/sovereign-release.apk\necho \"apk: ../dist/sovereign-release.apk\"\n";}
+function fBridgeSh(){return "#!/data/data/com.termux/files/usr/bin/bash\n# termux_bridge.sh — CLI -> unix socket -> am broadcast -> Android framework\n# needs: pkg install termux-api  AND the Termux:API app\nset -uo pipefail\n\nsay(){ printf '\\033[32m>\\033[0m %s\\n' \"$*\"; }\nerr(){ printf '\\033[31m!\\033[0m %s\\n' \"$*\"; }\n\nif ! command -v termux-battery-status >/dev/null 2>&1; then\n  err \"termux-api CLI not found\"\n  echo \"  pkg install termux-api\"\n  echo \"  then install the Termux:API app from F-Droid\"\n  exit 1\nfi\n\ncase \"${1:-status}\" in\n  status)\n    say battery\n    termux-battery-status 2>/dev/null | tr -d '\\n' | sed 's/,/\\n  /g' ;;\n  clip)\n    printf '%s' \"${2:-}\" | termux-clipboard-set\n    say \"clipboard set\";;\n  notify)\n    termux-notification --title \"${2:-Sovereign}\" --content \"${3:-done}\" --id sovereign\n    say \"notification dispatched\";;\n  shot)\n    out=\"$HOME/storage/pictures/sovereign-$(date +%s).jpg\"\n    termux-camera-photo -c 0 \"$out\" && say \"saved $out\";;\n  intent)\n    am broadcast -a \"${2:?action required}\" ${3:+--es extra \"$3\"} ;;\n  *)\n    echo \"usage: termux_bridge.sh [status|clip|notify|shot|intent]\";;\nesac\n";}
+function fSysfs(){return "#!/system/bin/sh\n# sysfs_map.sh — ROOT REQUIRED. Read-only probe.\n# Paths are chipset-specific. Nothing is written here.\n\n[ \"$(id -u)\" = \"0\" ] || { echo \"needs root: su -c sh sysfs_map.sh\"; exit 1; }\n\nprobe(){ [ -e \"$1\" ] && echo \"  ok    $1\" || echo \"  none  $1\"; }\n\necho '== leds =='\nprobe /sys/class/leds/white/brightness\nprobe /sys/class/leds/led:flash_0/brightness\nprobe /sys/class/leds/charging/brightness\n\necho '== display =='\nprobe /sys/class/backlight/panel0-backlight/brightness\nprobe /sys/class/backlight/panel0-backlight/max_brightness\n\necho '== thermal =='\nprobe /sys/class/thermal/thermal_zone0/temp\n\necho '== cpu =='\nprobe /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor\nprobe /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq\n\necho '== selinux =='\ngetenforce\n\ncat <<'EOF'\n\nNotes\n-----\n1. Android enforces SELinux; the shell domain cannot write sysfs by default.\n2. Root alone is often not enough — a permissive domain is usually required.\n3. Brightness range differs per panel: read max_brightness first.\n4. Writing the wrong node can bootloop a device. Keep a recovery path.\nEOF\n";}
+function fKitReadme(abi){return "# Sovereign v5 Kit\n\nGenerated "+new Date().toISOString()+"\n\n```\npwa/            installable progressive web app (index.html + ide.html)\nandroid/        Gradle project (WebView + JNI)\nbridge/         Termux:API bridge + root probe\nbuild-apk.sh    on-device build + sign (Termux)\ngradle-build.sh host build via Gradle\n```\n\n## PWA\n\nServe `pwa/` over HTTPS, open in Chrome, Install app.\nManifest and service worker must share origin and scope.\nThe IDE tab loads `ide.html` from the same origin.\n\n## APK — Termux\n\n```\npkg install -y openjdk-17 aapt apksigner d8 zip\nexport ANDROID_JAR=$HOME/android-sdk/platforms/android-34/android.jar\nbash build-apk.sh\n```\n\nOutput: `dist/sovereign.apk`. Detected ABI: **"+abi+"**.\n\n## Honest limits\n\n- A browser cannot compile an APK. This kit is the real deliverable.\n- `res/mipmap` launcher icons are not generated; add yours or point\n  android:icon at the PNG in assets.\n- sysfs writes are root-only and device-specific. The probe is read-only.\n- The Termux:API bridge needs the companion app installed.\n";}
+
+var KEY='sov.v5';
+var DET={arch:'',bitness:'',model:'',platform:'',abi:'arm64-v8a'};
+function seed(abi){
+ var f={};
+ function put(p,c){f[p]={type:'file',content:c}}
+ put('README.md',fKitReadme(abi));
+ put('pwa/manifest.json',fManifest());
+ put('pwa/sw.js',fSW());
+ put('android/app/build.gradle',fBuildGradle(abi));
+ put('android/app/src/main/cpp/pty_engine.c',fPtyEngine(abi));
+ put('android/app/src/main/cpp/CMakeLists.txt',fCMake(abi));
+ put('bridge/termux_bridge.sh',fBridgeSh());
+ put('bridge/sysfs_map.sh',fSysfs());
+ put('build-apk.sh',fBuildScript());
+ return {v:5,cwd:'',settings:{theme:'sovereign',font:11,glow:false},fs:f,log:[],history:[],stageState:{},lastKit:null,artifacts:[],abi:abi};
+}
+var S=Store.get(KEY,null);
+if(!S||S.v!==5||!S.fs)S=seed('arm64-v8a');
+if(!S.stageState)S.stageState={};
+if(!S.artifacts)S.artifacts=[];
+function save(){Store.set(KEY,S)}
+function FS(){return S.fs}
+function join(base,p){
+ if(p===undefined||p===null||p==='')p='.';
+ var parts;
+ if(p==='~'||p==='/')parts=[];
+ else if(p.charAt(0)==='/'||p.charAt(0)==='~')parts=p.replace(/^~\/?/,'').split('/');
+ else parts=(base?base.split('/'):[]).concat(p.split('/'));
+ var out=[];
+ for(var i=0;i<parts.length;i++){var s=parts[i];if(!s||s==='.')continue;if(s==='..'){out.pop();continue}out.push(s)}
+ return out.join('/');
+}
+function isDir(p){var f=FS();if(!p)return true;if(f[p]&&f[p].type==='dir')return true;for(var k in f){if(k.indexOf(p+'/')===0)return true}return false}
+function listDir(p){
+ var f=FS(),pre=p?p+'/':'',set={},k,rest,seg;
+ for(k in f){
+  if(k.indexOf(pre)!==0)continue;
+  rest=k.slice(pre.length);if(!rest)continue;
+  seg=rest.split('/')[0];
+  if(seg)set[seg]={name:seg,dir:rest.indexOf('/')>0||(f[pre+seg]&&f[pre+seg].type==='dir')};
+ }
+ var a=[];for(var n in set)a.push(set[n]);
+ a.sort(function(x,y){if(x.dir!==y.dir)return x.dir?-1:1;return x.name<y.name?-1:1});
+ return a;
+}
+function writeFile(p,c,append){
+ var f=FS(),d=p.split('/').slice(0,-1).join('/');
+ if(d&&!isDir(d))return'No such directory: '+d;
+ var prev=(f[p]&&f[p].type==='file')?f[p].content:'';
+ f[p]={type:'file',content:append?prev+c:c};
+ return null;
+}
+function logEvent(label){
+ S.log.push({t:Date.now(),label:label});
+ if(S.log.length>180)S.log=S.log.slice(-180);
+ save();renderLog();
+}
+function toast(msg,type){
+ var d=document.createElement('div');d.className='toast'+(type==='e'?' e':'');d.textContent=msg;
+ $('#toasts').appendChild(d);setTimeout(function(){d.remove()},3200);
+}
+
+function print(txt,cls){
+ var out=$('#out'),frag=document.createDocumentFragment();
+ String(txt).split('\n').forEach(function(line){
+  var d=document.createElement('div');
+  if(cls)d.className='o-'+cls;
+  d.textContent=line||' ';
+  frag.appendChild(d);
+ });
+ out.appendChild(frag);out.scrollTop=out.scrollHeight;
+}
+function cwdLabel(){return S.cwd?'~/'+S.cwd:'~'}
+function args(s){
+ var o=[],cur='',q=null;
+ for(var i=0;i<s.length;i++){var c=s.charAt(i);
+  if(q){if(c===q){q=null;continue}cur+=c}
+  else if(c==='"'||c==="'"){q=c}
+  else if(c===' '){if(cur){o.push(cur);cur=''}}
+  else cur+=c;
+ }
+ if(cur)o.push(cur);return o;
+}
+async function sha256Text(t){
+ try{
+  if(!(window.crypto&&crypto.subtle))return 'unavailable (insecure context)';
+  var b=await crypto.subtle.digest('SHA-256',ENC.encode(t));
+  return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0')}).join('');
+ }catch(e){return 'error: '+e.message}
+}
+
+var T={fps:0,lag:0,lt:0,worst:0,mem:null,limit:null,hf:[],hh:[],net:null,batt:null,storage:null};
+(function raf(){
+ var last=performance.now(),frames=0,t0=last,maxLag=0;
+ function frame(t){
+  frames++;
+  var lag=t-last-16.7;if(lag>maxLag)maxLag=lag;last=t;
+  if(t-t0>=1000){
+   T.fps=Math.round(frames*1000/(t-t0));
+   T.lag=Math.round(maxLag*10)/10;
+   T.hf.push(T.fps);if(T.hf.length>60)T.hf.shift();
+   frames=0;maxLag=0;t0=t;
+   paintLive();
+  }
+  requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+ try{
+  new PerformanceObserver(function(l){
+   var es=l.getEntries();
+   for(var i=0;i<es.length;i++){T.lt++;var d=Math.round(es[i].duration);if(d>T.worst)T.worst=d}
+  }).observe({entryTypes:['longtask']});
+ }catch(e){}
+})();
+function readHeap(){
+ var pm=performance.memory;
+ if(pm&&pm.usedJSHeapSize){
+  T.mem=pm.usedJSHeapSize/1048576;
+  T.limit=pm.jsHeapSizeLimit/1048576;
+  T.hh.push(T.mem);if(T.hh.length>60)T.hh.shift();
+ }else T.mem=null;
+}
+setInterval(function(){readHeap();paintLive()},1500);
+
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#37e06b'}
+function hexRgb(h){h=String(h).replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c}).join('');
+ return 'rgb('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+')'}
+function spark(cv,data,color){
+ if(!cv)return;
+ var w=cv.width,h=cv.height,x=cv.getContext('2d');
+ x.clearRect(0,0,w,h);
+ if(!data.length)return;
+ var max=Math.max.apply(null,data),min=Math.min.apply(null,data),rng=(max-min)||1;
+ x.strokeStyle=color;x.lineWidth=2;x.lineJoin='round';
+ x.beginPath();
+ for(var i=0;i<data.length;i++){
+  var px=data.length<2?0:(i/(data.length-1))*w;
+  var py=h-((data[i]-min)/rng)*(h-6)-3;
+  if(i===0)x.moveTo(px,py);else x.lineTo(px,py);
+ }
+ x.stroke();
+ x.lineTo(w,h);x.lineTo(0,h);x.closePath();
+ var g=x.createLinearGradient(0,0,0,h);
+ g.addColorStop(0,color.replace('rgb','rgba').replace(')',' ,0.22)').replace(' ,',','));
+ g.addColorStop(1,color.replace('rgb','rgba').replace(')',' ,0)').replace(' ,',','));
+ x.fillStyle=g;x.fill();
+}
+function paintLive(){
+ readHeap();
+ var f=$('#fpsBig');if(f)f.innerHTML=(T.fps||'—')+' <small>fps</small>';
+ var fl=$('#fpsLive');if(fl)fl.textContent=T.lag?('lag '+T.lag.toFixed(1)+'ms'):'';
+ spark($('#spFps'),T.hf,hexRgb(cssVar('--g')));
+ if(T.mem!=null){
+  $('#heapBig').innerHTML=T.mem.toFixed(1)+' <small>MB</small>';
+  $('#heapLive').textContent='of '+(T.limit||0).toFixed(0)+'MB';
+  $('#heapSub').textContent='performance.memory · long tasks '+T.lt+(T.worst?' · worst '+T.worst+'ms':'');
+  spark($('#spHeap'),T.hh,hexRgb(cssVar('--c')));
+ }else{
+  $('#heapBig').innerHTML='n/a';
+  $('#heapLive').textContent='not exposed';
+  $('#heapSub').textContent='performance.memory unavailable in this browser';
+ }
+ if(T.storage!=null&&$('#sSt'))$('#sSt').textContent='storage '+bytes(T.storage);
+}
+
+async function detectDevice(){
+ DET.platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'unknown';
+ var ua=navigator.userAgent||'';
+ if(/Android/i.test(ua))DET.platform='Android';
+ if(/iPhone|iPad|iPod/i.test(ua))DET.platform='iOS';
+ if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){
+  try{
+   var hv=await navigator.userAgentData.getHighEntropyValues(['architecture','bitness','model','platformVersion']);
+   DET.arch=hv.architecture||'';DET.bitness=hv.bitness||'';DET.model=hv.model||'';
+   if(hv.platformVersion)DET.platform+=' '+hv.platformVersion;
+  }catch(e){}
+ }
+ var abi='arm64-v8a';
+ if(/x86_64|amd64|x64/i.test(DET.arch)||/Win64|x86_64|amd64/i.test(ua))abi='x86_64';
+ else if(/x86/i.test(DET.arch)||/i686|i386/i.test(ua))abi='x86';
+ else if(DET.arch&&/arm/i.test(DET.arch))abi=(DET.bitness==='32')?'armeabi-v7a':'arm64-v8a';
+ DET.abi=abi;S.abi=abi;save();
+}
+function gpuInfo(){
+ try{
+  var c=document.createElement('canvas');
+  var gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+  if(!gl)return 'none';
+  var d=gl.getExtension('WEBGL_debug_renderer_info');
+  return d?String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)).slice(0,58):'masked';
+ }catch(e){return 'blocked'}
+}
+
+var installEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+ e.preventDefault();installEvt=e;
+ $('#installBtn').disabled=false;$('#installBtn').textContent='Install app';
+ var p=$('#pPrompt');if(p)p.textContent='available';
+ pwaState();
+});
+window.addEventListener('appinstalled',function(){
+ installEvt=null;
+ $('#installBtn').textContent='Installed ✓';$('#installBtn').disabled=true;
+ toast('Installed as an app');logEvent('pwa installed');
+});
+function isStandalone(){
+ try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true}catch(e){return false}
+}
+function pwaState(){
+ var standalone=isStandalone(),sec=!!window.isSecureContext,sw='serviceWorker' in navigator;
+ var e;
+ if(e=$('#pDisp'))e.textContent=standalone?'standalone':'browser tab';
+ if(e=$('#pSec'))e.textContent=sec?('secure · '+location.protocol):'insecure — SW blocked';
+ if(e=$('#pSw'))e.textContent=sw?(navigator.serviceWorker.controller?'active':'registerable'):'unsupported';
+ if(e=$('#pMan'))e.textContent='generated in memory';
+ if(e=$('#pPrompt'))e.textContent=installEvt?'captured':(standalone?'n/a':'not fired');
+ var st=$('#pwaState');
+ if(st){
+  if(standalone){st.textContent='installed';st.className='chip ok'}
+  else if(installEvt){st.textContent='installable';st.className='chip ok'}
+  else if(sec&&sw){st.textContent='host to install';st.className='chip warn'}
+  else{st.textContent='not installable';st.className='chip no'}
+ }
+}
+async function doInstall(){
+ if(installEvt){
+  installEvt.prompt();
+  try{var r=await installEvt.userChoice;toast(r.outcome==='accepted'?'Installing…':'Install dismissed',r.outcome==='accepted'?'':'e')}catch(e){}
+  installEvt=null;return;
+ }
+ if(isStandalone()){toast('Already running standalone');return}
+ toast('No native prompt — host the kit instead');
+ setView('kit');
+ print('No beforeinstallprompt event fired.','warn');
+ print('That event requires HTTPS + a manifest you control + a registered service worker, all same-origin.','dim');
+ print('Download the kit, host pwa/ on any static HTTPS host, install from there.','dim');
+}
+
+function renderDash(){
+ var d=$('#dashCards');if(!d)return;
+ var cards=[
+  {l:'FPS',v:T.fps||'—',u:'fps',s:'rAF samples',pct:Math.min(100,(T.fps/60)*100),c:'--g'},
+  {l:'FRAME LAG',v:T.lag?T.lag.toFixed(1):'0',u:'ms',s:'worst over budget',pct:Math.min(100,(T.lag/50)*100),c:'--a'},
+  {l:'LONG TASKS',v:T.lt,u:'',s:T.worst?('worst '+T.worst+'ms'):'none >50ms',pct:Math.min(100,T.lt*10),c:'--c'},
+  {l:'JS HEAP',v:T.mem!=null?T.mem.toFixed(1):'n/a',u:T.mem!=null?'MB':'',s:T.limit?('of '+T.limit.toFixed(0)+'MB'):'not exposed',pct:(T.mem&&T.limit)?Math.min(100,(T.mem/T.limit)*100):2,c:'--c'},
+  {l:'CORES',v:navigator.hardwareConcurrency||'?',u:'',s:'hardwareConcurrency',pct:Math.min(100,(navigator.hardwareConcurrency||1)*12.5),c:'--v'},
+  {l:'NETWORK',v:T.net?T.net.type:'—',u:'',s:T.net?(T.net.down+'Mb/s · '+T.net.rtt+'ms'):'no NetworkInformation',pct:T.net?Math.min(100,(T.net.down||0)*8):2,c:'--g'},
+  {l:'BATTERY',v:T.batt?T.batt.level:'—',u:T.batt?'%':'',s:T.batt?(T.batt.charging?'charging':'on battery'):'Battery API unavailable',pct:T.batt?T.batt.level:2,c:'--a'},
+  {l:'STORAGE',v:bytes(T.storage),u:'',s:'navigator.storage.estimate',pct:20,c:'--c'}
+ ];
+ d.innerHTML=cards.map(function(c){
+  return '<article class="card"><div class="lab">'+c.l+'<span>'+c.u+'</span></div><b>'+esc(String(c.v))+'</b><div class="sub">'+esc(c.s)+'</div><div class="bar"><i style="width:'+c.pct.toFixed(1)+'%;background:var('+c.c+')"></i></div></article>';
+ }).join('');
+ var p=$('#profile');
+ if(p){
+  var rows=[['PLATFORM',DET.platform||'—'],['ARCH',(DET.arch||'—')+(DET.bitness?' · '+DET.bitness+'-bit':'')],
+   ['MODEL',DET.model||'not reported'],['ABI TARGET',DET.abi,'g'],['GPU',gpuInfo()],
+   ['VIEWPORT',window.innerWidth+'×'+window.innerHeight+' @'+(window.devicePixelRatio||1)+'x'],
+   ['TOUCH',navigator.maxTouchPoints?navigator.maxTouchPoints+' points':'none'],['LANG',navigator.language||'—']];
+  p.innerHTML=rows.map(function(r){return '<div class="mrow"><span class="k">'+r[0]+'</span><span class="v '+(r[2]||'')+'">'+esc(String(r[1]))+'</span></div>'}).join('');
+ }
+ if($('#abiBig'))$('#abiBig').textContent=DET.abi;
+ if($('#abiSub'))$('#abiSub').textContent=(DET.arch||'arch unknown')+' · '+(DET.bitness||'?')+'-bit';
+ pwaState();
+}
+function renderSys(){
+ var el=$('#sysList');if(!el)return;
+ var rows=[['ONLINE',navigator.onLine?'yes':'offline',navigator.onLine?'g':''],
+  ['DISPLAY',isStandalone()?'standalone':'tab'],['SECURE',window.isSecureContext?'yes':'no'],
+  ['SW',('serviceWorker' in navigator)?(navigator.serviceWorker.controller?'active':'idle'):'none'],
+  ['BATTERY',T.batt?(T.batt.level+'% '+(T.batt.charging?'⚡':'')):'n/a','g'],
+  ['NET',T.net?(T.net.type+' '+T.net.down+'Mb/s'):'n/a'],
+  ['CORES',String(navigator.hardwareConcurrency||'?')],
+  ['MEM',T.mem!=null?T.mem.toFixed(1)+'MB':'n/a'],
+  ['ABI',DET.abi,'g'],['STATE',Store.ok?'persisted':'memory only']];
+ el.innerHTML=rows.map(function(r){return '<div class="mrow"><span class="k">'+r[0]+'</span><span class="v '+(r[2]||'')+'">'+esc(String(r[1]))+'</span></div>'}).join('');
+ if($('#sNet'))$('#sNet').textContent='net '+(navigator.onLine?'online':'offline');
+ if($('#sPersist'))$('#sPersist').textContent=Store.ok?'persisted':'memory only';
+}
+function renderLog(){
+ var el=$('#logList');if(!el)return;
+ var l=S.log.slice(-16).reverse();
+ if($('#logN'))$('#logN').textContent=S.log.length;
+ el.innerHTML=l.length?l.map(function(x){
+  return '<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="color:var(--f)">'+new Date(x.t).toLocaleTimeString()+'</span> '+esc(x.label)+'</div>';
+ }).join(''):'<div style="color:var(--f)">no events yet</div>';
+}
+function renderMatrix(){
+ var rows=[
+  ['Service worker + offline','PWA','ok','Real. Registers on any HTTPS origin you control.'],
+  ['Install to home screen','PWA','ok','Real via beforeinstallprompt, or manual A2HS.'],
+  ['PNG icons 192/512','PWA','ok','Rasterised here with canvas.toDataURL.'],
+  ['v4 IDE page','iframe','ok','Own document, own storage key, own shell.'],
+  ['Notifications','Web API','warn','Permission prompt; Android throttles background.'],
+  ['Battery / network info','Web API','warn','Chromium only. Safari returns undefined.'],
+  ['JS heap + long tasks','Web API','warn','performance.memory is Chromium-only.'],
+  ['File system access','Web API','warn','OPFS + File System Access, user-granted.'],
+  ['Compile APK','Host','no','Impossible in a browser. Use build-apk.sh or Gradle.'],
+  ['NDK / clang toolchain','Host','no','Requires a real NDK install and toolchain.'],
+  ['dex + apksigner','Host','no','JDK tools. Emitted as scripts for you to run.'],
+  ['JNI .so for device ABI','Host','warn','Source + CMake generated for the detected ABI.'],
+  ['PTY allocation','Native','warn','posix_openpt works in native code, not in a page.'],
+  ['Termux:API intents','Termux','ok','Generated bridge script. Needs the companion app.'],
+  ['sysfs read','Root','warn','Read-only probe script generated.'],
+  ['sysfs write','Root','no','Deliberately not emitted. Device-specific, dangerous.']
+ ];
+ var tb=$('#mtxBody');if(!tb)return;
+ tb.innerHTML=rows.map(function(r){
+  var lbl={ok:'REAL',warn:'LIMITED',no:'HOST ONLY'}[r[2]];
+  return '<tr><td>'+esc(r[0])+'</td><td><code>'+r[1]+'</code></td><td><span class="chip '+r[2]+'">'+lbl+'</span></td><td>'+esc(r[3])+'</td></tr>';
+ }).join('');
+}
+function renderMods(){
+ var mods=[
+  {n:'PWA Runtime',s:'ok',d:'Manifest, icons, service worker source, install flow.',act:'pwa',lbl:'Build manifest'},
+  {n:'IDE Page',s:'ok',d:'v4 workspace: explorer, its own shell, pipeline, preview.',act:'ide',lbl:'Open IDE'},
+  {n:'NDK Bridge',s:'ok',d:'JNI pty_engine.c + CMakeLists for '+DET.abi+'.',act:'ndk',lbl:'Generate native'},
+  {n:'SDK Forge',s:'ok',d:'Gradle project, manifest, WebView host activity.',act:'gradle',lbl:'Generate project'},
+  {n:'APK Signer',s:'warn',d:'Script emitted; needs JDK keytool + apksigner.',act:'sign',lbl:'Show signing'},
+  {n:'Termux Bridge',s:'ok',d:'Intent + socket bridge for battery, clipboard, camera.',act:'bridge',lbl:'Generate bridge'},
+  {n:'Root Extension',s:'no',d:'sysfs probe only. Writes intentionally omitted.',act:'sysfs',lbl:'Generate probe'}
+ ];
+ var el=$('#mods');if(!el)return;
+ el.innerHTML=mods.map(function(m){
+  return '<div class="card"><div class="lab">'+esc(m.n)+'<span class="chip '+m.s+'">'+({ok:'READY',warn:'SCRIPTED',no:'GATED'}[m.s])+'</span></div><div class="sub" style="white-space:normal;line-height:1.55;margin:6px 0 8px;font-size:10px">'+esc(m.d)+'</div><button class="btn sm" data-mod="'+m.act+'">'+esc(m.lbl)+'</button></div>';
+ }).join('');
+ Array.prototype.forEach.call(el.querySelectorAll('[data-mod]'),function(b){
+  b.onclick=function(){runGen(b.getAttribute('data-mod'))};
+ });
+}
+
+var STAGES=[
+ {id:'manifest',n:'Build PWA manifest',d:'JSON + canvas PNG icons'},
+ {id:'sw',n:'Emit service worker',d:'cache-first shell strategy'},
+ {id:'gradle',n:'Generate Android project',d:'Gradle · manifest · WebView host'},
+ {id:'ndk',n:'Wire NDK / JNI',d:'pty_engine.c + CMake'},
+ {id:'dex',n:'Dex + package',d:'requires d8 / aapt — host'},
+ {id:'sign',n:'Sign APK',d:'keytool + apksigner — host'},
+ {id:'deliver',n:'Deliver kit',d:'ZIP + SHA-256 download'}
+];
+var building=false;
+function renderStages(){
+ var el=$('#stages');if(!el)return;
+ var st=S.stageState||{};
+ el.innerHTML=STAGES.map(function(s,i){
+  var state=st[s.id]||'idle';
+  var lbl={idle:'READY',run:'RUNNING',done:'OK',warn:'HOST',err:'FAIL'}[state];
+  var d=s.d.replace('ABI',DET.abi);
+  return '<div class="stage '+(state==='idle'?'':state)+'"><span class="num">'+String(i+1).padStart(2,'0')+'</span><span class="nm">'+esc(s.n)+'<small>'+esc(d)+'</small></span><span class="st">'+lbl+'</span></div>';
+ }).join('');
+}
+function stage(id,state){S.stageState[id]=state;save();renderStages()}
+function blog(msg,color){
+ var b=$('#blog');
+ if(b.dataset.clean!=='1'){b.textContent='';b.dataset.clean='1'}
+ var d=document.createElement('div');d.textContent=msg;
+ if(color)d.style.color='var(--'+color+')';
+ b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+function resetStages(){
+ S.stageState={};save();renderStages();
+ var b=$('#blog');b.textContent='Pipeline output appears here.';b.dataset.clean='0';
+}
+async function runPipeline(){
+ if(building)return;
+ building=true;
+ var rbtn=$('#runBtn');if(rbtn)rbtn.disabled=true;
+ resetStages();
+ var abi=DET.abi;
+
+ stage('manifest','run');blog('▸ manifest  building JSON + rasterising icons');
+ await sleep(260);
+ writeFile('pwa/manifest.json',fManifest());
+ var i192=makeIcon(192);
+ stage('manifest','done');
+ blog('  manifest  valid JSON · icons 192/512 PNG rasterised','g');
+ blog('  sizes     '+bytes(b64ToU8(i192).length)+' / '+bytes(b64ToU8(makeIcon(512)).length));
+
+ stage('sw','run');blog('▸ sw        emitting service-worker source');
+ await sleep(220);
+ writeFile('pwa/sw.js',fSW());
+ stage('sw','done');
+ blog('  sw        cache-first shell · versioned cache sovereign-v5','g');
+ blog('  register  not attempted (same-origin script required)','a');
+
+ stage('gradle','run');blog('▸ gradle    writing project ('+abi+')');
+ await sleep(280);
+ writeFile('android/app/build.gradle',fBuildGradle(abi));
+ writeFile('android/app/src/main/AndroidManifest.xml',fAndroidManifest());
+ writeFile('android/app/src/main/java/ai/paean/sovereign/MainActivity.java',fMainActivity());
+ writeFile('android/app/src/main/java/ai/paean/sovereign/Native.java',fNativeJava());
+ stage('gradle','done');
+ blog('  gradle    ai.paean.sovereign · minSdk 24 · targetSdk 34','g');
+
+ stage('ndk','run');blog('▸ ndk       JNI + CMake for '+abi);
+ await sleep(280);
+ writeFile('android/app/src/main/cpp/pty_engine.c',fPtyEngine(abi));
+ writeFile('android/app/src/main/cpp/CMakeLists.txt',fCMake(abi));
+ stage('ndk','done');
+ blog('  ndk       posix_openpt · fork · setsid · execve · abiFilters '+abi,'g');
+
+ stage('dex','run');blog('▸ dex       preparing host build script');
+ await sleep(240);
+ writeFile('build-apk.sh',fBuildScript());
+ writeFile('gradle-build.sh',fGradleScript());
+ stage('dex','warn');
+ blog('  dex       d8/aapt are not available in a browser — script emitted','a');
+
+ stage('sign','run');blog('▸ sign      signing recipe');
+ await sleep(220);
+ stage('sign','warn');
+ blog('  sign      keytool -genkeypair → apksigner sign --ks keystore.jks','a');
+
+ stage('deliver','run');blog('▸ deliver   assembling kit');
+ await sleep(280);
+ try{
+  var art=await buildKit();
+  stage('deliver','done');
+  blog('  deliver   '+art.name+' · '+bytes(art.size)+' · '+art.count+' files','g');
+  blog('  sha256    '+art.sha.slice(0,40)+'…');
+ }catch(e){
+  stage('deliver','err');
+  blog('  deliver   failed: '+e.message,'r');
+ }
+ building=false;
+ if(rbtn)rbtn.disabled=false;
+ logEvent('pipeline run');
+ toast('Pipeline complete');
+ renderKit();
+}
+
+var _kitBlob=null;
+async function buildKit(){
+ var files=[],abi=DET.abi;
+ function add(n,t){files.push({name:n,data:ENC.encode(t)})}
+ function addRaw(n,u){files.push({name:n,data:u})}
+ add('README.md',fKitReadme(abi));
+ add('pwa/index.html',fPwaShell());
+ add('pwa/manifest.json',fManifest());
+ add('pwa/sw.js',fSW());
+ addRaw('pwa/icon-192.png',b64ToU8(makeIcon(192)));
+ addRaw('pwa/icon-512.png',b64ToU8(makeIcon(512)));
+ add('android/settings.gradle',"rootProject.name = 'sovereign'\ninclude ':app'\n");
+ add('android/gradle.properties','org.gradle.jvmargs=-Xmx2048m\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n');
+ add('android/app/build.gradle',fBuildGradle(abi));
+ add('android/app/proguard-rules.pro','-keep class ai.paean.sovereign.** { *; }\n-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }\n');
+ add('android/app/src/main/AndroidManifest.xml',fAndroidManifest());
+ add('android/app/src/main/java/ai/paean/sovereign/MainActivity.java',fMainActivity());
+ add('android/app/src/main/java/ai/paean/sovereign/Native.java',fNativeJava());
+ add('android/app/src/main/cpp/pty_engine.c',fPtyEngine(abi));
+ add('android/app/src/main/cpp/CMakeLists.txt',fCMake(abi));
+ add('android/app/src/main/res/values/strings.xml','<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Sovereign</string>\n</resources>\n');
+ add('bridge/termux_bridge.sh',fBridgeSh());
+ add('bridge/sysfs_map.sh',fSysfs());
+ add('build-apk.sh',fBuildScript());
+ add('gradle-build.sh',fGradleScript());
+
+ var blob=makeZip(files);
+ var arr=await blob.arrayBuffer();
+ var sha='unavailable';
+ try{
+  if(window.crypto&&crypto.subtle){
+   var h=await crypto.subtle.digest('SHA-256',arr);
+   sha=Array.prototype.map.call(new Uint8Array(h),function(b){return b.toString(16).padStart(2,'0')}).join('');
+  }
+ }catch(e){sha='error: '+e.message}
+
+ S.lastKit={name:'sovereign-pwa.zip',size:blob.size,count:files.length,sha:sha,when:Date.now()};
+ S.artifacts=[
+  {n:'pwa/manifest.json',s:fManifest().length},
+  {n:'pwa/icon-512.png',s:b64ToU8(makeIcon(512)).length},
+  {n:'android/app/build.gradle',s:fBuildGradle(abi).length},
+  {n:'android/app/src/main/cpp/pty_engine.c',s:fPtyEngine(abi).length},
+  {n:'build-apk.sh',s:fBuildScript().length}
+ ];
+ save();
+ _kitBlob=blob;
+ return S.lastKit;
+}
+function renderKit(){
+ var k=S.lastKit;
+ if($('#kitState'))$('#kitState').innerHTML=k?'<span class="chip ok">ready</span>':'not built';
+ if(!k)return;
+ $('#kitMeta').textContent=k.count+' files · pwa/ · android/ · bridge/ · scripts';
+ $('#kitSha').textContent=k.sha==='unavailable'?'—':k.sha.slice(0,26)+'…';
+ $('#kitSha').title=k.sha;
+ $('#kitSz').textContent=bytes(k.size);
+ $('#kitN').textContent=k.count;
+ var c=$('#iconPrev');
+ if(c){var x=c.getContext('2d');var im=new Image();im.onload=function(){x.clearRect(0,0,96,96);x.drawImage(im,0,0,96,96)};im.src=makeIcon(96)}
+ renderArts();
+}
+function renderArts(){
+ var el=$('#arts');if(!el)return;
+ var a=S.artifacts||[];
+ if($('#artCount'))$('#artCount').textContent=a.length;
+ if(!a.length){el.innerHTML='<div class="sub">No artifacts yet — run the pipeline.</div>';return}
+ el.innerHTML=a.map(function(x){
+  return '<div class="art"><span class="nm">'+esc(x.n)+'</span><span class="sz">'+bytes(x.s)+'</span></div>';
+ }).join('')+'<div class="art" style="border-color:color-mix(in srgb,var(--g) 40%,var(--ls))"><span class="nm">sovereign-pwa.zip</span><span class="sz">'+bytes(S.lastKit?S.lastKit.size:0)+'</span></div>';
+}
+async function deliver(){
+ if(!S.lastKit||!_kitBlob){
+  await runPipeline();
+  if(!_kitBlob)return;
+ }
+ var a=document.createElement('a');
+ a.href=URL.createObjectURL(_kitBlob);
+ a.download='sovereign-pwa.zip';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(function(){URL.revokeObjectURL(a.href)},8000);
+ toast('Kit downloaded · '+bytes(_kitBlob.size));
+ logEvent('delivered kit');
+}
+
+function runGen(kind){
+ var outEl=$('#genOut'),abi=DET.abi;
+ if(kind==='ide'){setView('ide');if(outEl)outEl.textContent='IDE page mounted — v4 workspace document.';toast('IDE page');logEvent('open ide');return}
+ if(kind==='pwa'){
+  var m=fManifest();writeFile('pwa/manifest.json',m);save();
+  outEl.textContent=m;toast('manifest.json written');
+ }else if(kind==='sw'){
+  var sw=fSW();writeFile('pwa/sw.js',sw);save();
+  outEl.textContent=sw;toast('sw.js written');
+ }else if(kind==='ndk'){
+  var c=fPtyEngine(abi),cm=fCMake(abi);
+  writeFile('android/app/src/main/cpp/pty_engine.c',c);
+  writeFile('android/app/src/main/cpp/CMakeLists.txt',cm);save();
+  outEl.textContent=c;
+  if($('#preC'))$('#preC').textContent=c;
+  if($('#preCMAKE'))$('#preCMAKE').textContent=cm;
+  toast('NDK sources written for '+abi);
+ }else if(kind==='gradle'){
+  var g=fBuildGradle(abi);
+  writeFile('android/app/build.gradle',g);
+  writeFile('android/app/src/main/AndroidManifest.xml',fAndroidManifest());
+  writeFile('android/app/src/main/java/ai/paean/sovereign/MainActivity.java',fMainActivity());
+  save();outEl.textContent=g;toast('Android project written');
+ }else if(kind==='sign'){
+  outEl.textContent=['# APK signing — run on a host with JDK 17','',
+   'keytool -genkeypair -v -keystore keystore.jks -alias sovereign \\',
+   '  -keyalg RSA -keysize 2048 -validity 10000 \\',
+   '  -storepass sovereign -keypass sovereign \\',
+   '  -dname "CN=Sovereign, OU=PWA, O=Paean, L=Local, C=US"','',
+   'zipalign -f 4 app-unsigned.apk app-aligned.apk','',
+   'apksigner sign --ks keystore.jks --ks-pass pass:sovereign \\',
+   '  --key-pass pass:sovereign --out sovereign.apk app-aligned.apk','',
+   'apksigner verify sovereign.apk','','adb install -r sovereign.apk'].join('\n');
+  toast('Signing recipe shown');
+ }else if(kind==='bridge'){
+  var b=fBridgeSh();writeFile('bridge/termux_bridge.sh',b);save();
+  outEl.textContent=b;toast('Bridge script written');
+ }else if(kind==='sysfs'){
+  var s=fSysfs();writeFile('bridge/sysfs_map.sh',s);save();
+  outEl.textContent=s;toast('Read-only probe written','e');
+ }
+ if(outEl)outEl.scrollTop=0;
+ logEvent('generated '+kind);
+}
+
+var CMDS=[];
+function cmd(o){CMDS.push(o)}
+function findCmd(n){for(var i=0;i<CMDS.length;i++){if(CMDS[i].n===n||(CMDS[i].al||[]).indexOf(n)>=0)return CMDS[i]}return null}
+
+cmd({n:'help',a:'[cmd]',c:'system',d:'List commands',run:function(a){
+ if(a[0]){var c=findCmd(a[0]);if(!c){print('No such command: '+a[0],'err');return}print(c.n+(c.a?' '+c.a:''),'ok');print(c.d);return}
+ var g={};CMDS.forEach(function(c){(g[c.c]=g[c.c]||[]).push(c)});
+ print('Sovereign Shell 3.0 · '+CMDS.length+' commands','ok');
+ Object.keys(g).forEach(function(k){
+  print('');print('  '+k.toUpperCase(),'cmd');
+  g[k].forEach(function(c){print('   '+pad(c.n+(c.a?' '+c.a:''),26)+c.d)});
+ });
+}});
+cmd({n:'clear',al:['cls'],c:'system',d:'Clear buffer',run:function(){$('#out').innerHTML=''}});
+cmd({n:'pwd',c:'files',d:'Current directory',run:function(){print('/'+S.cwd)}});
+cmd({n:'cd',a:'[path]',c:'files',d:'Change directory',run:function(a){
+ var p=join(S.cwd,a[0]||'~');
+ if(!isDir(p)){print('No such directory','err');return}
+ S.cwd=p;save();$('#cwd').textContent=cwdLabel();print(p||'~','ok');
+}});
+cmd({n:'ls',al:['dir'],a:'[-l] [path]',c:'files',d:'List directory',run:function(a){
+ var lng=false,tgt=null;
+ a.forEach(function(x){if(x.charAt(0)==='-')lng=true;else tgt=x});
+ var p=join(S.cwd,tgt||'.');
+ if(!isDir(p)){print('Not a directory: '+(tgt||'.'),'err');return}
+ var items=listDir(p);
+ if(!items.length){print('(empty)','dim');return}
+ items.forEach(function(it){
+  var fp=p?p+'/'+it.name:it.name;
+  var size=it.dir?'dir':bytes((FS()[fp].content||'').length);
+  print(it.dir?('d  '+it.name+'/'):('−  '+it.name+(lng?pad('',Math.max(1,30-it.name.length))+size:'')));
+ });
+}});
+cmd({n:'cat',a:'<file>',c:'files',d:'Print a file',run:function(a){
+ if(!a[0]){print('usage: cat <file>','err');return}
+ var f=FS()[join(S.cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file','err');return}
+ print(f.content||'(empty)');
+}});
+cmd({n:'tree',a:'[path]',c:'files',d:'Tree view',run:function(a){
+ var root=join(S.cwd,a[0]||'.'),lines=[];
+ (function walk(p,d){
+  listDir(p).forEach(function(it){
+   var full=p?p+'/'+it.name:it.name;
+   lines.push(new Array(d+1).join('  ')+(d?'└─ ':'')+it.name+(it.dir?'/':''));
+   if(it.dir&&d<5)walk(full,d+1);
+  });
+ })(root,0);
+ print(root+'/','ok');
+ print(lines.length?lines.join('\n'):'(empty)');
+}});
+cmd({n:'open',al:['edit'],a:'<file>',c:'files',d:'Edit a file',run:function(a){
+ var p=join(S.cwd,a[0]||''),f=FS()[p];
+ if(!f||f.type!=='file'){print('No such file','err');return}
+ $('#edPath').value=p;$('#edBody').value=f.content||'';
+ $('#edTitle').textContent=p.split('/').pop();
+ $('#edDlg').showModal();
+}});
+cmd({n:'mkdir',a:'<dir>',c:'files',d:'Create directory',run:function(a){
+ if(!a[0]){print('usage: mkdir <dir>','err');return}
+ FS()[join(S.cwd,a[0])]={type:'dir'};save();print('created','ok');
+}});
+cmd({n:'touch',a:'<file>',c:'files',d:'Create empty file',run:function(a){
+ if(!a[0]){print('usage: touch <file>','err');return}
+ writeFile(join(S.cwd,a[0]),'');save();print('created','ok');
+}});
+cmd({n:'find',a:'<term>',c:'files',d:'Search names + contents',run:function(a){
+ if(!a[0]){print('usage: find <term>','err');return}
+ var q=a.join(' ').toLowerCase(),hits=[],f=FS();
+ for(var k in f){
+  if(f[k].type!=='file')continue;
+  if(k.toLowerCase().indexOf(q)>=0||String(f[k].content).toLowerCase().indexOf(q)>=0)hits.push(k);
+ }
+ print(hits.length?hits.join('\n'):'no matches','dim');
+}});
+cmd({n:'sha',a:'<file>',c:'files',d:'SHA-256 of a file',run:async function(a){
+ if(!a[0]){print('usage: sha <file>','err');return}
+ var f=FS()[join(S.cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file','err');return}
+ print(await sha256Text(f.content||''),'ok');
+}});
+cmd({n:'pwa',a:'[state|manifest|sw|icons|install]',c:'pwa',d:'PWA toolkit',run:async function(a){
+ var sub=a[0]||'state';
+ if(sub==='state'){
+  print('display      '+(isStandalone()?'standalone':'browser tab'));
+  print('secure ctx   '+(window.isSecureContext?'yes':'no'));
+  print('sw support   '+('serviceWorker' in navigator));
+  print('controller   '+(navigator.serviceWorker&&navigator.serviceWorker.controller?'yes':'no'));
+  print('prompt event '+(installEvt?'captured':'not fired'));
+  print('manifest     '+bytes((S.fs['pwa/manifest.json']||{content:''}).content.length)+' on disk');return;
+ }
+ if(sub==='manifest'){
+  var m=fManifest();
+  try{
+   var l=document.getElementById('dynManifest')||document.createElement('link');
+   l.id='dynManifest';l.rel='manifest';
+   l.href=URL.createObjectURL(new Blob([m],{type:'application/manifest+json'}));
+   document.head.appendChild(l);
+   print('manifest linked via blob: URL','ok');
+  }catch(e){print('link failed: '+e.message,'err')}
+  print('Installability still needs a same-origin manifest file.','warn');
+  print(m.slice(0,300)+'…','dim');return;
+ }
+ if(sub==='sw'){
+  var sw=fSW();writeFile('pwa/sw.js',sw);save();
+  print('sw.js written ('+bytes(sw.length)+')','ok');
+  if('serviceWorker' in navigator){
+   try{
+    await navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'text/javascript'})),{scope:'./'});
+    print('registered','ok');
+   }catch(e){
+    print('registration refused: '+e.message,'warn');
+    print('Blob workers are blocked by spec — host sw.js at your origin root.','dim');
+   }
+  }
+  return;
+ }
+ if(sub==='icons'){
+  print('192  '+makeIcon(192).slice(0,58)+'…');
+  print('512  '+makeIcon(512).slice(0,58)+'…');
+  print('PNG rasterised in-browser via canvas.toDataURL','ok');return;
+ }
+ if(sub==='install'){await doInstall();return}
+ print('pwa: state | manifest | sw | icons | install','dim');
+}});
+cmd({n:'ndk',a:'[gen]',c:'sdk',d:'Native bridge sources',run:function(a){
+ if(a[0]==='gen'){
+  writeFile('android/app/src/main/cpp/pty_engine.c',fPtyEngine(DET.abi));save();
+  print('pty_engine.c regenerated for '+DET.abi,'ok');return;
+ }
+ print('abi target     '+DET.abi);
+ print('arch reported  '+(DET.arch||'unknown'));
+ print('bitness        '+(DET.bitness||'unknown'));
+ print('min sdk        24');
+ print('ndk api        24');
+ print('stl            c++_static');
+ print('');
+ print('A browser cannot compile this. The source and CMake are real;','dim');
+ print('the .so is produced by the NDK toolchain on a host.','dim');
+}});
+cmd({n:'abi',c:'sdk',d:'Detected ABI',run:function(){
+ print('abi      '+DET.abi,'ok');
+ print('arch     '+(DET.arch||navigator.platform));
+ print('bitness  '+(DET.bitness||'?'));
+ print('model    '+(DET.model||'not reported'));
+}});
+cmd({n:'sdk',c:'sdk',d:'SDK target summary',run:function(){
+ print('namespace     ai.paean.sovereign');
+ print('minSdk        24');
+ print('targetSdk     34');
+ print('abiFilters    '+DET.abi);
+ print('jni           pty_engine.c (posix_openpt/fork/execve)');
+ print('host activity MainActivity (WebView + JavascriptInterface)');
+ print('');
+ print('Run "gradle" to write the files, or "apk" for the full pipeline.','dim');
+}});
+cmd({n:'gradle',c:'sdk',d:'Generate Android project',run:function(){runGen('gradle');
+ print('project files written for '+DET.abi,'ok')}});
+cmd({n:'apk',al:['build','preview'],c:'build',d:'Run the full pipeline',run:async function(){
+ setView('build');await runPipeline();
+}});
+cmd({n:'deliver',al:['download','kit'],c:'build',d:'Download the ZIP kit',run:async function(){
+ setView('kit');await deliver();
+}});
+cmd({n:'kitsha',c:'build',d:'Kit fingerprint',run:function(){
+ if(!S.lastKit){print('kit not built — run deliver','warn');return}
+ var k=S.lastKit;
+ print('file     '+k.name);
+ print('size     '+bytes(k.size));
+ print('files    '+k.count);
+ print('sha256   '+k.sha);
+ print('built    '+new Date(k.when).toLocaleString());
+}});
+cmd({n:'sign',c:'build',d:'Signing recipe',run:function(){runGen('sign');print($('#genOut').textContent,'dim')}});
+cmd({n:'termux',a:'[bridge]',c:'bridge',d:'Termux bridge',run:function(a){
+ if(a[0]==='bridge'){var b=fBridgeSh();writeFile('bridge/termux_bridge.sh',b);save();print(b,'dim');return}
+ print('prerequisites:','ok');
+ print('  pkg install termux-api aapt apksigner d8 openjdk-17 zip');
+ print('  install the Termux:API app from F-Droid');
+ print('');
+ print('verbs: status, clip, notify, shot, intent');
+}});
+cmd({n:'intent',a:'<action>',c:'bridge',d:'Emit an am broadcast line',run:function(a){
+ if(!a[0]){print('usage: intent <action> [extra]','err');return}
+ print('generated (inspect before running):','ok');
+ print('am broadcast -a "'+a[0]+'"'+(a[1]?' --es extra "'+a.slice(1).join(' ')+'"':''));
+ print('Requires Termux. Exported receivers only.','dim');
+}});
+cmd({n:'sysfs',c:'bridge',d:'Read-only kernel probe',run:function(){
+ runGen('sysfs');
+ print('written to bridge/sysfs_map.sh — read-only','warn');
+ print('root required to execute. no write path is generated.','dim');
+}});
+cmd({n:'battery',c:'device',d:'Real battery status',run:async function(){
+ try{
+  if(!navigator.getBattery){print('Battery API unavailable here','warn');return}
+  var b=await navigator.getBattery();
+  print('level      '+Math.round(b.level*100)+'%','ok');
+  print('charging   '+b.charging);
+  print('charge t   '+(b.chargingTime===Infinity?'—':b.chargingTime+'s'));
+  print('discharge  '+(b.dischargingTime===Infinity?'—':b.dischargingTime+'s'));
+ }catch(e){print('failed: '+e.message,'err')}
+}});
+cmd({n:'net',c:'device',d:'Network information',run:function(){
+ if(!T.net){print('NetworkInformation unsupported','warn');print('online: '+navigator.onLine);return}
+ print('effective  '+T.net.type,'ok');
+ print('downlink   '+T.net.down+' Mb/s');
+ print('rtt        '+T.net.rtt+' ms');
+ print('saveData   '+T.net.save);
+ print('online     '+navigator.onLine);
+}});
+cmd({n:'perf',c:'device',d:'Measured performance',run:function(){
+ print('fps          '+T.fps,'ok');
+ print('frame lag    '+T.lag+' ms over 16.7ms budget');
+ print('long tasks   '+T.lt+(T.worst?' · worst '+T.worst+'ms':''));
+ print('heap         '+(T.mem!=null?T.mem.toFixed(1)+' MB of '+T.limit.toFixed(0)+'MB':'not exposed'));
+ print('storage      '+bytes(T.storage));
+ print('cores        '+navigator.hardwareConcurrency);
+ print('gpu          '+gpuInfo());
+ print('');
+ print('Real counters. No host CPU/RAM access exists for a page.','dim');
+}});
+cmd({n:'ps',c:'system',d:'Browser task table',run:function(){
+ print('TASK             VALUE');
+ print('rendering        '+T.fps+' fps');
+ print('long tasks       '+T.lt);
+ print('heap             '+(T.mem!=null?T.mem.toFixed(1)+' MB':'n/a'));
+ print('');
+ print('No host processes are visible to a web page.','warn');
+}});
+cmd({n:'theme',a:'<name>',c:'system',d:'sovereign|midnight|amber|violet|paper',run:function(a){
+ var names=['sovereign','midnight','amber','violet','paper'];
+ if(!a[0]){print('available: '+names.join(', '));print('current: '+S.settings.theme);return}
+ if(names.indexOf(a[0])<0){print('unknown theme','err');return}
+ S.settings.theme=a[0];save();applySettings();print('theme → '+a[0],'ok');
+}});
+cmd({n:'whoami',c:'system',d:'Session identity',run:function(){print('sovereign@local · no account · no telemetry')}});
+cmd({n:'date',c:'system',d:'Current time',run:function(){print(new Date().toString())}});
+cmd({n:'version',al:['ver'],c:'system',d:'Versions',run:function(){print('Sovereign v5 + IDE v4 · state v'+S.v+' · '+CMDS.length+' commands · abi '+DET.abi)}});
+cmd({n:'history',c:'system',d:'Command history',run:function(){
+ var h=S.history||[];print(h.length?h.slice(-20).join('\n'):'(none)','dim');
+}});
+cmd({n:'settings',c:'system',d:'Open settings',run:function(){applySettings();$('#setDlg').showModal()}});
+cmd({n:'dash',c:'system',d:'Go to dashboard',run:function(){setView('dash')}});
+cmd({n:'ide',al:['v4','workspace'],c:'system',d:'Open the v4 IDE page',run:function(){
+ setView('ide');
+ print('IDE page opened — v4 workspace: explorer · its own shell · build pipeline · preview.','ok');
+}});
+cmd({n:'reset',c:'system',d:'Wipe workspace',h:true,run:function(){
+ Store.del(KEY);S=seed(DET.abi);save();location.reload();
+}});
+
+var hi=-1;
+async function exec(raw){
+ var line=String(raw||'').trim();
+ if(!line)return;
+ print('PS '+cwdLabel()+'> '+line,'cmd');
+ var h=S.history||[];
+ if(h[h.length-1]!==line)h.push(line);
+ if(h.length>200)h=h.slice(-200);
+ S.history=h;save();
+ var av=args(line),name=av.shift(),c=findCmd(name);
+ if(!c){print('command not found: '+name,'err');print('type "help"','dim');return}
+ try{await c.run(av)}catch(e){print('error: '+(e&&e.message?e.message:e),'err')}
+ save();
+}
+
+/* ---- v4 IDE page host ---- */
+var ideFrame=null,ideMounted=false;
+function ideDoc(){
+ var t=document.getElementById('v4doc');
+ if(!t||!t.innerHTML.trim())return null;
+ return '<!DOCTYPE html>\n<html lang="en" data-theme="'+S.settings.theme+'"><head>\n<meta charset="utf-8">\n'+
+  '<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="theme-color" content="#0a0f17">\n'+
+  '<title>Sovereign IDE — v4 workspace</title>\n</head><body>'+t.innerHTML+'</body></html>';
+}
+function mountIde(){
+ ideFrame=$('#ideFrame');
+ if(!ideFrame)return;
+ if(!ideMounted){
+  ideFrame.addEventListener('load',function(){
+   try{
+    var d=ideFrame.contentDocument;
+    if(d&&d.head){
+     var st=d.createElement('style');
+     st.textContent='footer{display:none!important}';
+     d.head.appendChild(st);
+    }
+   }catch(e){}
+   syncIdeTheme();
+   if($('#ideState'))$('#ideState').textContent='live';
+  });
+  var doc=ideDoc();
+  if(doc){ideFrame.srcdoc=doc;if($('#ideState'))$('#ideState').textContent='embedded · single file';}
+  else{ideFrame.src='ide.html';if($('#ideState'))$('#ideState').textContent='loaded from ide.html';}
+  ideMounted=true;
+ }
+ syncIdeTheme();
+}
+function syncIdeTheme(){
+ try{
+  if(ideFrame&&ideFrame.contentDocument&&ideFrame.contentDocument.documentElement)
+   ideFrame.contentDocument.documentElement.setAttribute('data-theme',S.settings.theme);
+ }catch(e){}
+}
+
+function setView(t){
+ $$('#tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-t')===t)});
+ $$('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+t)});
+ if(t==='term')setTimeout(function(){var i=$('#tin');if(i)i.focus()},60);
+ if(t==='build'){renderStages();renderArts()}
+ if(t==='kit')renderKit();
+ if(t==='ide')mountIde();
+ if($('#viewpane'))$('#viewpane').style.padding=(t==='ide')?'0':'12px 14px 24px';
+ if(t==='sdk'){
+  renderMatrix();renderMods();
+  var a=FS()['android/app/src/main/cpp/pty_engine.c'];
+  var b=FS()['android/app/src/main/cpp/CMakeLists.txt'];
+  if($('#preC'))$('#preC').textContent=a?a.content:fPtyEngine(DET.abi);
+  if($('#preCMAKE'))$('#preCMAKE').textContent=b?b.content:fCMake(DET.abi);
+ }
+ $('#viewpane').scrollTop=0;
+ logEvent('view '+t);
+}
+
+function applySettings(){
+ var st=S.settings;
+ document.documentElement.setAttribute('data-theme',st.theme);
+ var o=$('#out');if(o)o.style.fontSize=st.font+'px';
+ var i=$('#tin');if(i)i.style.fontSize=st.font+'px';
+ document.body.classList.toggle('glow',!!st.glow);
+ if($('#themeSel'))$('#themeSel').value=st.theme;
+ if($('#fontSel'))$('#fontSel').value=String(st.font);
+ if($('#glowT'))$('#glowT').checked=!!st.glow;
+ paintLive();
+ syncIdeTheme();
+}
+
+$$('#tabs button').forEach(function(b){b.onclick=function(){setView(b.getAttribute('data-t'))}});
+$('#installBtn').onclick=doInstall;
+$('#deliverBtn').onclick=async function(){setView('kit');await deliver()};
+$('#runBtn').onclick=runPipeline;
+$('#resetPipe').onclick=resetStages;
+$('#zipBtn').onclick=deliver;
+$('#hashBtn').onclick=async function(){
+ if(!_kitBlob){toast('Build the kit first','e');return}
+ try{
+  var arr=await _kitBlob.arrayBuffer();
+  var h=await crypto.subtle.digest('SHA-256',arr);
+  var s=Array.prototype.map.call(new Uint8Array(h),function(b){return b.toString(16).padStart(2,'0')}).join('');
+  $('#kitSha').textContent=s.slice(0,26)+'…';$('#kitSha').title=s;
+  toast('SHA-256 recomputed');
+ }catch(e){toast('crypto unavailable','e')}
+};
+$('#regenC').onclick=function(){runGen('ndk')};
+$('#openC').onclick=function(){
+ var p='android/app/src/main/cpp/pty_engine.c',f=FS()[p];
+ $('#edPath').value=p;$('#edBody').value=f?f.content:fPtyEngine(DET.abi);
+ $('#edTitle').textContent='pty_engine.c';$('#edDlg').showModal();
+};
+$('#railB').onclick=function(){$('#rail').classList.toggle('open')};
+$('#edSave').onclick=function(){
+ var p=$('#edPath').value.trim().replace(/^\/+/,'');
+ if(!p){toast('Path required','e');return}
+ writeFile(p,$('#edBody').value);save();$('#edDlg').close();
+ toast('Saved '+p);logEvent('edited '+p);
+};
+$('#themeSel').onchange=function(){S.settings.theme=this.value;save();applySettings()};
+$('#fontSel').onchange=function(){S.settings.font=parseInt(this.value,10)||11;save();applySettings()};
+$('#glowT').onchange=function(){S.settings.glow=this.checked;save();applySettings()};
+$('#wipeBtn').onclick=function(){Store.del(KEY);S=seed(DET.abi);save();location.reload()};
+$('#tform').onsubmit=function(e){
+ e.preventDefault();
+ var v=$('#tin').value;$('#tin').value='';hi=-1;exec(v);
+};
+$('#tin').addEventListener('keydown',function(e){
+ var h=S.history||[];
+ if(e.key==='ArrowUp'){e.preventDefault();if(!h.length)return;hi=hi<0?h.length-1:Math.max(0,hi-1);this.value=h[hi];return}
+ if(e.key==='ArrowDown'){e.preventDefault();if(hi<0)return;hi++;if(hi>=h.length){hi=-1;this.value=''}else this.value=h[hi];return}
+ if(e.key==='Tab'){
+  e.preventDefault();
+  var v=this.value,parts=v.split(' ');
+  if(parts.length<=1){
+   var m=CMDS.filter(function(c){return c.n.indexOf(v)===0}).map(function(c){return c.n});
+   if(m.length===1)this.value=m[0]+' ';
+   else if(m.length>1)print(m.join('  '),'dim');
+  }
+ }
+});
+$('#copyQ').onclick=function(){
+ var t=$('#termuxQuick').textContent;
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(t).then(function(){toast('Copied')},function(){toast('Copy blocked','e')});
+ }else toast('Clipboard unavailable','e');
+};
+document.addEventListener('keydown',function(e){
+ var k=(e.key||'').toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();setView('term');var i=$('#tin');if(i)i.focus();return}
+ if((e.ctrlKey||e.metaKey)&&k==='l'){e.preventDefault();$('#out').innerHTML='';return}
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&k==='b'){e.preventDefault();setView('build');runPipeline();return}
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&k==='i'){e.preventDefault();setView('ide');return}
+ if(e.key==='Escape'){$$('dialog').forEach(function(d){if(d.open)d.close()})}
+});
+$$('dialog').forEach(function(d){d.addEventListener('click',function(e){if(e.target===d)d.close()})});
+
+function renderQuick(){
+ var qs=['help','perf','pwa state','abi','ndk','gradle','apk','kitsha','deliver','battery','net','termux bridge','sysfs','tree','ide','theme amber'];
+ $('#quick').innerHTML=qs.map(function(c){return '<button class="qc" data-c="'+esc(c)+'">'+esc(c)+'</button>'}).join('');
+}
+$('#quick').onclick=function(e){
+ var b=e.target.closest('[data-c]');if(!b)return;
+ setView('term');exec(b.getAttribute('data-c'));
+};
+function renderTermuxQuick(){
+ var t=['# on device, inside Termux',
+  'pkg install -y openjdk-17 aapt apksigner d8 zip',
+  '',
+  '# unzip the kit then:',
+  'cd sovereign',
+  'export ANDROID_JAR=$HOME/android-sdk/platforms/android-34/android.jar',
+  'bash build-apk.sh',
+  '',
+  '# output',
+  'dist/sovereign.apk',
+  '',
+  '# install',
+  'adb install -r dist/sovereign.apk',
+  '',
+  '# PWA alternative (index.html + ide.html)',
+  'cd pwa && python -m http.server 8080',
+  '# open http://localhost:8080 in Chrome → Install app'].join('\n');
+ $('#termuxQuick').textContent=t;
+}
+async function boot(){
+ applySettings();
+ renderQuick();
+ renderTermuxQuick();
+ detectDevice().then(function(){
+  renderDash();renderSys();
+  if($('#abiBig'))$('#abiBig').textContent=DET.abi;
+  if($('#abiSub'))$('#abiSub').textContent=(DET.arch||'arch unknown')+' · '+(DET.bitness||'?')+'-bit';
+  renderMods();
+  var cc=FS()['android/app/src/main/cpp/pty_engine.c'];
+  if($('#preC'))$('#preC').textContent=cc?cc.content:fPtyEngine(DET.abi);
+  if($('#preCMAKE'))$('#preCMAKE').textContent=fCMake(DET.abi);
+  renderStages();
+ });
+ renderDash();renderSys();renderLog();renderStages();renderArts();renderKit();
+ try{
+  if(navigator.storage&&navigator.storage.estimate){
+   var e=await navigator.storage.estimate();T.storage=e.usage||0;
+  }
+ }catch(e){}
+ try{
+  var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  if(c)T.net={type:c.effectiveType||'?',down:c.downlink,rtt:c.rtt,save:!!c.saveData};
+ }catch(e){}
+ try{
+  if(navigator.getBattery){
+   var b=await navigator.getBattery();
+   T.batt={level:Math.round(b.level*100),charging:b.charging};
+   b.addEventListener('levelchange',function(){T.batt.level=Math.round(b.level*100);renderSys();renderDash()});
+   b.addEventListener('chargingchange',function(){T.batt.charging=b.charging;renderSys();renderDash()});
+  }
+ }catch(e){}
+ readHeap();paintLive();renderDash();renderSys();
+ if($('#sCmd'))$('#sCmd').textContent=CMDS.length+' commands';
+ print('Sovereign Shell 3.0 — local-first browser terminal','ok');
+ print('state v5 · PWA runtime · NDK/SDK forge · IDE page (v4) · measured perf counters','dim');
+ print('Type help, run apk to build the kit, or "ide" for the workspace page.','dim');
+ print('','dim');
+ print('Reminder: a browser cannot compile an APK. This generates the','warn');
+ print('project and the Termux build script, then delivers them as a ZIP.','dim');
+ logEvent('session started');
+ pwaState();
+ window.addEventListener('online',function(){renderSys();renderDash()});
+ window.addEventListener('offline',function(){renderSys();renderDash()});
+ window.addEventListener('resize',function(){renderSys()});
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('controllerchange',function(){pwaState()});
+ }
+}
+boot();
+})();
+</script>
+</body>
+</html>
+<template id="v4doc">
+<style>
+:root{--bg:#0a0f17;--p:#0f1723;--p2:#131d2b;--l:#22303f;--ls:#1a2634;--t:#e8eef6;--m:#8595a8;--f:#5b6b7d;--g:#37e06b;--c:#5fc8e6;--a:#eeb14b;--r:#fa6a7a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+[data-theme=midnight]{--bg:#06111f;--p:#0c1d30;--p2:#102640;--l:#24405b;--ls:#18304a;--g:#54d6ff;--c:#9bdbff}
+[data-theme=amber]{--bg:#120e09;--p:#1b150e;--p2:#241c12;--l:#3f2e19;--ls:#2e2113;--g:#ffbf4a;--c:#f0d18a}
+[data-theme=violet]{--bg:#0f0b17;--p:#17101f;--p2:#1f1629;--l:#3a2a4f;--ls:#2a1f3b;--g:#b878ff;--c:#8be0f0}
+[data-theme=paper]{color-scheme:light;--bg:#eef2f4;--p:#fff;--p2:#f6f9fa;--l:#d3dde1;--ls:#e3eaec;--t:#152027;--m:#5c6a72;--f:#8b969b;--g:#0a7d46;--c:#146f92;--a:#9a6608;--r:#bd3644}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--t);font:13px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.mono{font-family:var(--mono)}
+header{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;background:var(--p);border-bottom:1px solid var(--l);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:7px;font:800 12px var(--sans);letter-spacing:.11em;white-space:nowrap}
+.bm{display:grid;place-items:center;width:26px;height:26px;border:1px solid color-mix(in srgb,var(--g) 50%,var(--l));border-radius:7px;background:color-mix(in srgb,var(--g) 12%,transparent);color:var(--g);font:700 11px var(--mono)}
+.brand i{color:var(--g);font-style:normal}
+.wstabs{display:flex;align-items:center;gap:3px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.wstabs::-webkit-scrollbar{display:none}
+.wt{display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid transparent;border-radius:7px 7px 0 0;color:var(--m);font:11px var(--mono);white-space:nowrap}
+.wt:hover{color:var(--t);background:var(--p2)}
+.wt.on{color:var(--g);border-color:var(--l);background:var(--bg)}
+.wt b{font-weight:400}
+.wt span.x{color:var(--f);padding:0 2px;font-size:10px}
+.wt span.x:hover{color:var(--r)}
+.hact{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn{border:1px solid var(--l);border-radius:7px;background:var(--p2);padding:5px 9px;font-size:11px;font-weight:600;transition:.12s}
+.btn:hover{border-color:color-mix(in srgb,var(--g) 55%,var(--l));color:var(--g)}
+.btn.p{background:linear-gradient(100deg,var(--g),color-mix(in srgb,var(--g) 60%,#0a8));color:#06120a;border-color:transparent}
+.btn.t{border-color:transparent;background:none;padding:5px 7px}
+main{flex:1;display:grid;grid-template-columns:252px minmax(0,1fr) 336px;min-height:0;overflow:hidden}
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--p);border-right:1px solid var(--l)}
+.panel:last-child{border-right:0;border-left:1px solid var(--l)}
+.ph{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;border-bottom:1px solid var(--ls);background:var(--p2);flex-shrink:0;font:9px var(--mono);letter-spacing:.08em;color:var(--f)}
+.ph .t2{color:var(--c)}
+.ph .sp{margin-left:auto}
+.ico{width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--l);border-radius:5px;color:var(--m);font-size:10px}
+.ico:hover{color:var(--g);border-color:var(--g)}
+.tree{flex:1;overflow:auto;padding:5px}
+.tr{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:4px 6px;border-radius:5px;color:var(--m);font:11px var(--mono)}
+.tr:hover{background:var(--p2);color:var(--t)}
+.tr.dir{color:var(--c)}
+.tr .mt{margin-left:auto;color:var(--f);font-size:9px}
+.pathbar{display:flex;align-items:center;gap:6px;padding:4px 9px;border-bottom:1px solid var(--ls);font:10px var(--mono);color:var(--c);background:var(--p2)}
+.rsec{border-top:1px solid var(--l);flex-shrink:0;display:flex;flex-direction:column;max-height:46%}
+.sbox{display:flex;align-items:center;gap:5px;margin:6px 8px;padding:4px 7px;border:1px solid var(--l);border-radius:6px;background:var(--bg);color:var(--m)}
+.sbox input{flex:1;min-width:0;border:0;background:none;color:var(--t);outline:0;font-size:10px}
+.rlist{flex:1;overflow:auto;padding:0 5px 6px}
+.rr{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:5px}
+.rr:hover{background:var(--p2)}
+.rr>div{min-width:0;flex:1}
+.rr b{display:block;font:10px var(--mono);color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr small{display:block;font-size:9px;color:var(--m)}
+.rr button{font:9px var(--mono);border:1px solid var(--l);border-radius:5px;padding:2px 6px;color:var(--m)}
+.rr button:hover{color:var(--g);border-color:var(--g)}
+.quick{display:flex;gap:4px;overflow-x:auto;padding:5px 7px;border-bottom:1px solid var(--ls);scrollbar-width:none;flex-shrink:0}
+.quick::-webkit-scrollbar{display:none}
+.qc{white-space:nowrap;border:1px solid var(--l);border-radius:99px;color:var(--c);padding:2px 7px;font:9px var(--mono);background:var(--p2)}
+.qc:hover{border-color:var(--c);background:var(--bg)}
+.out{flex:1;overflow:auto;padding:9px 11px;font:11px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg)}
+.out div{min-height:1px}
+.o-ok{color:var(--g)}.o-err{color:var(--r)}.o-warn{color:var(--a)}.o-dim{color:var(--f)}.o-cmd{color:var(--c)}
+.trow{display:flex;align-items:center;gap:7px;padding:6px 9px;border-top:1px solid var(--l);background:var(--p2);flex-shrink:0}
+.prompt{font:11px var(--mono);color:var(--g);white-space:nowrap}
+#tin{flex:1;min-width:0;border:0;background:none;color:var(--t);outline:0;font:11px var(--mono)}
+.run{width:26px;height:22px;border:1px solid color-mix(in srgb,var(--g) 40%,var(--l));border-radius:5px;background:color-mix(in srgb,var(--g) 10%,transparent);color:var(--g);font-size:11px}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px}
+.mc{border:1px solid var(--ls);border-radius:8px;background:var(--p2);padding:7px 8px;min-width:0}
+.mc .ml{display:flex;justify-content:space-between;font:8px var(--mono);letter-spacing:.07em;color:var(--f)}
+.mc .ml span{color:var(--c)}
+.mc b{display:block;font:700 15px var(--mono);margin-top:3px}
+.mc small{display:block;font-size:8px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:3px;background:var(--l);border-radius:99px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:2%;background:var(--g);transition:width .3s}
+.card{border-top:1px solid var(--l);padding:7px;display:flex;flex-direction:column;min-height:0}
+.card.hd{flex-direction:row;align-items:center;gap:7px;padding:6px 9px;font:9px var(--mono);color:var(--f);letter-spacing:.08em}
+.ps{display:flex;align-items:center;gap:6px;padding:4px 9px;font:10px var(--mono);color:var(--m)}
+.ps b{font-weight:600;color:var(--t);font-family:var(--sans);font-size:10px}
+.ps small{flex:1;color:var(--f)}
+.ps .st{font:8px var(--mono);color:var(--f)}
+.ps.done .st{color:var(--g)}.ps.run .st{color:var(--c)}.ps.err .st{color:var(--r)}
+.blog{height:74px;overflow:auto;margin:4px 7px 0;padding:6px;border:1px solid var(--ls);border-radius:6px;background:var(--bg);font:9px/1.55 var(--mono);color:var(--m);white-space:pre-wrap}
+.pv{display:flex;flex-direction:column;flex:1;min-height:120px;border-top:1px solid var(--l);margin-top:5px}
+.pvcap{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;font:8px var(--mono);color:var(--f);background:var(--p2)}
+.pvcap span:first-child{color:var(--c);letter-spacing:.07em}
+.pvcap span:last-child{margin-left:auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{flex:1;width:100%;border:0;background:#fff;min-height:100px}
+footer{display:flex;align-items:center;gap:10px;height:26px;padding:0 12px;background:var(--p);border-top:1px solid var(--l);font:9px var(--mono);color:var(--f);flex-shrink:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+footer::-webkit-scrollbar{display:none}
+footer b{font-weight:400;color:var(--m)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);display:inline-block;flex-shrink:0;box-shadow:0 0 7px color-mix(in srgb,var(--g) 70%,transparent)}
+.empty{padding:14px 10px;text-align:center;font-size:10px;line-height:1.7;color:var(--f)}
+.mob{display:none}
+dialog{border:1px solid var(--l);border-radius:10px;background:var(--p);color:var(--t);padding:0;width:min(560px,calc(100vw - 20px));max-height:min(84vh,720px);overflow:auto;box-shadow:0 24px 70px #000a}
+dialog::backdrop{background:#04070bcc;backdrop-filter:blur(3px)}
+.dlg{padding:16px;position:relative}
+.dlg h2{font-size:15px;margin:2px 0 8px;letter-spacing:-.02em}
+.dlg p.c{font-size:11px;line-height:1.6;color:var(--m);margin:0 0 10px}
+.x{position:absolute;right:9px;top:7px;width:24px;height:24px;border:1px solid var(--l);border-radius:5px;color:var(--m);font-size:14px}
+.x:hover{color:var(--r)}
+.lbl{display:block;font:9px var(--mono);letter-spacing:.07em;color:var(--f);margin:9px 0 3px}
+.in{width:100%;border:1px solid var(--l);border-radius:6px;background:var(--bg);color:var(--t);padding:6px 8px;outline:0;font:11px var(--mono)}
+.note{font-size:9px;line-height:1.6;color:var(--m);border:1px solid var(--ls);border-radius:6px;background:var(--p2);padding:7px;margin:9px 0}
+.note span{color:var(--g)}
+.da{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+textarea.in{min-height:260px;resize:vertical;line-height:1.6;font-size:11px}
+#edDlg{width:min(820px,calc(100vw - 20px))}
+.err{color:var(--r);font-size:10px;margin-top:4px}
+#palIn{width:100%;border:1px solid var(--l);border-radius:7px;background:var(--bg);color:var(--t);padding:8px 10px;outline:0;margin-bottom:8px}
+.pres{max-height:340px;overflow:auto}
+.pr{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 7px;border-radius:5px;color:var(--m)}
+.pr:hover,.pr.sel{background:var(--p2);color:var(--t)}
+.pr code{font:10px var(--mono);color:var(--c);min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr em{font-size:9px;font-style:normal;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr i{font:8px var(--mono);color:var(--f);font-style:normal}
+.toasts{position:fixed;right:10px;bottom:34px;z-index:60;display:grid;gap:5px}
+.toast{border:1px solid color-mix(in srgb,var(--g) 45%,var(--l));background:var(--p2);border-radius:6px;padding:6px 10px;font-size:10px;box-shadow:0 8px 26px #0008;max-width:min(330px,90vw)}
+.toast.e{border-color:var(--r)}
+body.glow .bm{box-shadow:0 0 18px color-mix(in srgb,var(--g) 40%,transparent)}
+body.glow .btn.p{box-shadow:0 0 18px color-mix(in srgb,var(--g) 35%,transparent)}
+@media(max-width:1080px){main{grid-template-columns:220px minmax(0,1fr) 290px}}
+@media(max-width:900px){
+ main{grid-template-columns:1fr}
+ .panel{display:none;border:0}
+ .panel.on{display:flex}
+ .mob{display:flex;gap:3px;padding:5px 8px;background:var(--p);border-bottom:1px solid var(--l);flex-shrink:0}
+ .mob button{flex:1;padding:6px;border:1px solid transparent;border-radius:6px;font:11px var(--mono);color:var(--m)}
+ .mob button.on{background:var(--p2);border-color:var(--l);color:var(--g)}
+ .brand b{display:none}
+}
+</style>
+<header>
+  <div class="brand"><span class="bm">›_</span><span>SOVEREIGN<i>.</i></span><b style="font:800 9px var(--mono);color:var(--f);margin-left:2px">v4</b></div>
+  <div class="wstabs" id="wsTabs"></div>
+  <div class="hact">
+    <button class="btn t" id="palB" title="Command palette (Ctrl+K)">⌘K</button>
+    <button class="btn" id="ghB"><span id="ghLbl">● GitHub</span></button>
+    <button class="btn t" id="setB" title="Settings">⚙</button>
+  </div>
+</header>
+
+<div class="mob" id="mobTabs">
+  <button data-p="files" class="on">Files</button>
+  <button data-p="term">Terminal</button>
+  <button data-p="build">Build</button>
+</div>
+
+<main>
+  <aside class="panel on" id="pFiles">
+    <div class="ph"><span class="t2">EXPLORER</span><span class="sp"></span>
+      <button class="ico" id="newFile" title="New file">＋</button>
+      <button class="ico" id="newDir" title="New folder">▱</button>
+      <button class="ico" id="newWs" title="New workspace">⊞</button>
+    </div>
+    <div class="pathbar"><span id="curPath">~/</span></div>
+    <div class="tree" id="tree"></div>
+    <div class="rsec">
+      <div class="ph" style="border-top:1px solid var(--l)"><span class="t2">GITHUB</span><span class="sp"></span><button class="ico" id="reload" title="Refresh">↻</button></div>
+      <label class="sbox">⌕<input id="repoQ" type="search" placeholder="Search public repos…" autocomplete="off"></label>
+      <div class="rlist" id="rlist"><p class="empty">Search to browse real public repositories.</p></div>
+    </div>
+  </aside>
+
+  <section class="panel" id="pTerm">
+    <div class="ph"><span class="t2">TERMINAL</span><span>pwsh · virtual fs</span><span class="sp"></span>
+      <button class="ico" id="clr" title="Clear">⌫</button>
+    </div>
+    <div class="quick" id="quick"></div>
+    <div class="out" id="out"></div>
+    <form class="trow" id="tform" autocomplete="off">
+      <label class="prompt" for="tin">PS <span id="cwd">~</span>&gt;</label>
+      <input id="tin" type="text" spellcheck="false" autocomplete="off" placeholder="type a command — or help">
+      <button class="run" type="submit" aria-label="Run">↵</button>
+    </form>
+  </section>
+
+  <aside class="panel" id="pBuild">
+    <div class="ph"><span class="t2">TELEMETRY</span><span>measured</span></div>
+    <div class="mets">
+      <article class="mc"><div class="ml">FPS <span>⌁</span></div><b id="mFps">—</b><small>requestAnimationFrame</small><div class="bar"><i id="mFpsB"></i></div></article>
+      <article class="mc"><div class="ml">FRAME LAG <span>◷</span></div><b id="mLag">—</b><small>worst ms over budget</small><div class="bar"><i id="mLagB" style="background:var(--a)"></i></div></article>
+      <article class="mc"><div class="ml">LONG TASKS <span>▮</span></div><b id="mLt">—</b><small id="mLtD">no &gt;50ms blocks</small><div class="bar"><i id="mLtB" style="background:var(--c)"></i></div></article>
+      <article class="mc"><div class="ml">JS HEAP <span>▤</span></div><b id="mMem">—</b><small id="mMemD">checking</small><div class="bar"><i id="mMemB" style="background:var(--c)"></i></div></article>
+    </div>
+    <div class="card hd" style="justify-content:space-between"><span>BUILD PIPELINE</span><select class="in" id="projSel" style="width:auto;max-width:150px;padding:2px 5px;font-size:9px"></select></div>
+    <div class="ps" data-s="install"><b>01</b><small>Install — virtual package graph</small><span class="st">READY</span></div>
+    <div class="ps" data-s="lint"><b>02</b><small>Lint — validate project files</small><span class="st">READY</span></div>
+    <div class="ps" data-s="build"><b>03</b><small>Build — inline CSS &amp; JS</small><span class="st">READY</span></div>
+    <div class="ps" data-s="preview"><b>04</b><small>Preview — sandboxed frame</small><span class="st">READY</span></div>
+    <div style="display:flex;gap:5px;padding:2px 7px 5px">
+      <button class="btn p" id="buildBtn" style="flex:1">Run pipeline →</button>
+      <button class="btn" id="newApp" title="Create app">＋</button>
+    </div>
+    <div class="blog" id="blog">Build output appears here.</div>
+    <div class="pv">
+      <div class="pvcap"><span>APP PREVIEW</span><span id="pvUrl">no preview</span></div>
+      <iframe id="pv" sandbox="allow-scripts allow-forms allow-modals" title="Preview" srcdoc="&lt;body style='font:12px system-ui;color:#64748b;display:grid;place-items:center;height:100vh;margin:0;background:#f8fafc'&gt;Run the pipeline to preview a project&lt;/body&gt;"></iframe>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span><i class="dot"></i> LOCAL ONLY</span>
+  <span>storage <b id="sSt">—</b></span>
+  <span id="sGit">github disconnected</span>
+  <span id="sLat">latency —</span>
+  <span id="sCmd">0 commands</span>
+  <span style="margin-left:auto">state v4 · <b id="sPersist">persisted</b></span>
+</footer>
+
+<dialog id="ghDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Connect GitHub</h2>
+  <p class="c">Public browsing works without a token. A personal access token lifts rate limits and unlocks private repos.</p>
+  <label class="lbl" for="tok">PERSONAL ACCESS TOKEN</label>
+  <input id="tok" class="in" type="password" autocomplete="off" placeholder="github_pat_…" spellcheck="false">
+  <p class="note"><span>◈</span> Stored in this browser's localStorage only. Sent to api.github.com only — never included in exports.</p>
+  <div class="err" id="ghErr" role="alert"></div>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="valBtn" type="button">Validate &amp; connect</button></div>
+  <button class="btn t" id="disBtn" type="button" style="color:var(--r);margin-top:6px;padding-left:0;display:none">Disconnect and clear token</button>
+</form></dialog>
+
+<dialog id="edDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2 id="edTitle">Edit file</h2>
+  <label class="lbl" for="edPath">PATH</label><input id="edPath" class="in" type="text" spellcheck="false">
+  <label class="lbl" for="edBody">CONTENTS</label><textarea id="edBody" class="in" spellcheck="false"></textarea>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="edSave" type="button">Save locally</button></div>
+</form></dialog>
+
+<dialog id="palDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Command palette</h2>
+  <input id="palIn" type="search" placeholder="commands, files, actions…" autocomplete="off">
+  <div class="pres" id="pres"></div>
+  <p class="note" style="margin:8px 0 0">↑↓ navigate · ↵ select · esc close</p>
+</form></dialog>
+
+<dialog id="crDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2 id="crTitle">Create</h2>
+  <div id="crFields"></div>
+  <div class="err" id="crErr" role="alert"></div>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="crOk" type="button">Create</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Settings</h2>
+  <label class="lbl" for="themeSel">THEME</label>
+  <select id="themeSel" class="in"><option value="sovereign">Sovereign Green</option><option value="midnight">Midnight Blue</option><option value="amber">Amber Terminal</option><option value="violet">Violet Circuit</option><option value="paper">Paper Light</option></select>
+  <label class="lbl" for="fontSel">TERMINAL FONT SIZE</label>
+  <select id="fontSel" class="in"><option value="10">10 px</option><option value="11">11 px</option><option value="12">12 px</option><option value="13">13 px</option></select>
+  <label class="lbl"><input id="glowT" type="checkbox"> Accent glow</label>
+  <p class="note">Preferences are stored in this browser. Export/import covers files and settings.</p>
+  <div class="da"><button class="btn" value="cancel">Close</button></div>
+  <button class="btn" id="expB" type="button" style="width:100%;margin-top:4px">↓ Export workspace</button>
+  <button class="btn" id="impB" type="button" style="width:100%;margin-top:5px">↑ Import workspace</button>
+  <input id="impFile" type="file" accept="application/json,.json" hidden>
+</form></dialog>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var $$=function(s){return [].slice.call(document.querySelectorAll(s))};
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function bytes(n){if(!n)return'0 B';var u=['B','KB','MB','GB'],i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));return (n/Math.pow(1024,i)).toFixed(i?1:0)+' '+u[i]}
+function ago(t){var s=Math.floor((Date.now()-t)/1000);return s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'}
+function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s}
+var Store={ok:true,
+ get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){this.ok=false;return d}},
+ set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){this.ok=false;return false}},
+ del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+/* ---------- project templates ---------- */
+function tplLanding(n){
+ var html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+'</title><link rel="stylesheet" href="styles.css"></head>\n<body><header><b>'+esc(n)+'</b><nav><a href="#f">Features</a><a href="#d">Docs</a></nav></header>\n<main><p class="ey">BUILT IN SOVEREIGN</p><h1>Ship it<br><span>without leaving the browser.</span></h1>\n<p class="lede">This page is a real file in your local workspace. Edit it, rerun the pipeline, and the preview below updates with your code.</p>\n<button id="c">Clicked 0 times</button></main>\n<section id="f" class="grid"><article><h3>Virtual filesystem</h3><p>Files persist in this browser.</p></article><article><h3>Honest builds</h3><p>Bundle and preview — nothing is published.</p></article><article><h3>Local by default</h3><p>No account, no telemetry.</p></article></section>\n<footer>'+esc(n)+' · local preview</footer>\n<script src="app.js"><\/script></body></html>';
+ var css='*{box-sizing:border-box}body{margin:0;background:#0b111b;color:#eaf0f7;font:16px/1.6 system-ui,sans-serif}\nheader{display:flex;align-items:center;gap:18px;padding:16px 6vw;border-bottom:1px solid #253244}\nheader b{color:#37e06b;letter-spacing:.06em}header nav a{color:#8595a8;text-decoration:none;margin-left:14px;font-size:14px}\nmain{padding:8vh 6vw 5vh;max-width:860px}.ey{font:11px ui-monospace,monospace;letter-spacing:.18em;color:#37e06b}\nh1{font-size:clamp(30px,6vw,54px);line-height:1.05;letter-spacing:-.03em;margin:14px 0}h1 span{color:#8595a8}\n.lede{color:#8595a8;max-width:540px}button{margin-top:18px;background:linear-gradient(100deg,#37e06b,#0dcf69);color:#06120a;border:0;border-radius:9px;padding:10px 16px;font-weight:700;cursor:pointer}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;padding:0 6vw 7vh}\narticle{border:1px solid #253244;border-radius:12px;padding:16px;background:#111a27}article h3{margin:0 0 6px;font-size:15px}article p{margin:0;color:#8595a8;font-size:14px}\nfooter{padding:18px 6vw;border-top:1px solid #253244;color:#8595a8;font:12px ui-monospace,monospace}';
+ var js='var n=0,b=document.getElementById("c");if(b){b.onclick=function(){n++;b.textContent="Clicked "+n+" times"}}';
+ return {index:{html:html,css:css,js:js}};
+}
+function tplDocs(n){
+ var html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+' docs</title><link rel="stylesheet" href="styles.css"></head>\n<body><header>'+esc(n)+' · documentation</header><main><nav><a href="#i">Introduction</a><a href="#s">Setup</a></nav>\n<div><h1>'+esc(n)+'</h1><p>Generated inside Sovereign. Edit this file, then rerun the pipeline.</p>\n<h2 id="i">Introduction</h2><p>Every file in this project is stored in your browser.</p>\n<h2 id="s">Setup</h2><p>Run <code>npm install</code> in the terminal — it reports the virtual package graph.</p></div></main></body></html>';
+ var css='body{margin:0;font:16px/1.7 Georgia,serif;color:#12242c;background:#fbfdfd}header{padding:20px 7vw;border-bottom:1px solid #dbe6e8;font:12px ui-monospace,monospace;color:#0a7d46}main{display:grid;grid-template-columns:160px 1fr;gap:26px;padding:26px 7vw;max-width:1000px}nav a{display:block;color:#5c6a72;text-decoration:none;padding:3px 0;font:13px system-ui}h1{font-size:30px;margin:0 0 4px}h2{margin-top:26px;font-size:19px}code{background:#eef4f4;padding:1px 4px;border-radius:3px}@media(max-width:640px){main{grid-template-columns:1fr}}';
+ return {index:{html:html,css:css,js:''}};
+}
+function tplBlank(n){
+ return {index:{html:'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+'</title></head>\n<body style="font:16px system-ui;padding:8vw"><h1>'+esc(n)+'</h1><p>Start editing this file in the explorer.</p></body></html>',css:'',js:''}};
+}
+function addProject(files,name,tpl){
+ files[name]={type:'dir'};
+ files[name+'/index.html']={type:'file',content:tpl.index.html};
+ if(tpl.index.css)files[name+'/styles.css']={type:'file',content:tpl.index.css};
+ if(tpl.index.js)files[name+'/app.js']={type:'file',content:tpl.index.js};
+}
+
+/* ---------- state ---------- */
+var KEY='sov.v4';
+var README=['# Sovereign v4 — local workspace','',
+'Everything in here lives in this browser. Nothing is published, nothing runs on your machine.','',
+'## Try','','- `help` — every command','- `ls -la` · `cat site/index.html` · `tree`','- `create-app my-app landing` then `build`',
+'- `git clone sindresorhus/awesome` — real file contents via the GitHub contents API','- `perf` — measured main-thread stats','- `Ctrl+K` — palette across commands, files and actions',''].join('\n');
+function seed(){
+ var files={'README.md':{type:'file',content:README},'hello.js':{type:'file',content:'console.log("hello from Sovereign v4");\n'}};
+ addProject(files,'site',tplLanding('site'));
+ return {v:4,active:'main',workspaces:{main:{name:'main',files:files,cwd:'',project:'site',git:{init:true,staged:[],commits:[]},history:[],builds:{},created:Date.now()}},
+  settings:{theme:'sovereign',font:11,glow:false},log:[],token:'',gh:{repos:[],latency:null,user:null,q:''}};
+}
+var S=Store.get(KEY,null);
+if(!S||S.v!==4||!S.workspaces||!S.workspaces[S.active])S=seed();
+function save(){Store.set(KEY,S)}
+function W(){return S.workspaces[S.active]}
+function FS(){return W().files}
+
+/* ---------- fs ---------- */
+function join(base,p){
+ if(p===undefined||p===null||p==='')p='.';
+ var parts;
+ if(p==='~'||p==='/')parts=[];
+ else if(p.charAt(0)==='/'||p.charAt(0)==='~')parts=p.replace(/^~\/?/,'').split('/');
+ else parts=(base?base.split('/'):[]).concat(p.split('/'));
+ var out=[];
+ for(var i=0;i<parts.length;i++){var s=parts[i];if(!s||s==='.')continue;if(s==='..'){out.pop();continue}out.push(s)}
+ return out.join('/');
+}
+function isDir(p){var f=FS();if(!p)return true;if(f[p]&&f[p].type==='dir')return true;
+ for(var k in f){if(k.indexOf(p+'/')===0)return true}return false}
+function listDir(p){
+ var f=FS(),pre=p?p+'/':'',set={},k,rest,seg;
+ for(k in f){
+  if(k.indexOf(pre)!==0)continue;
+  rest=k.slice(pre.length);if(!rest)continue;
+  seg=rest.split('/')[0];
+  if(seg)set[seg]={name:seg,dir:rest.indexOf('/')>0||(f[pre+seg]&&f[pre+seg].type==='dir')};
+ }
+ var a=Object.keys(set).map(function(n){return set[n]});
+ a.sort(function(x,y){if(x.dir!==y.dir)return x.dir?-1:1;return x.name<y.name?-1:1});
+ return a;
+}
+function writeFile(p,c,append){
+ var f=FS(),d=p.split('/').slice(0,-1).join('/');
+ if(d&&!isDir(d))return'No such directory: '+d;
+ var prev=(f[p]&&f[p].type==='file')?f[p].content:'';
+ f[p]={type:'file',content:append?prev+c:c};
+ return null;
+}
+function rmPath(p){var f=FS(),n=0,k;for(k in f){if(k===p||k.indexOf(p+'/')===0){delete f[k];n++}}return n}
+function logEvent(label,kind){
+ S.log.push({t:Date.now(),label:label,kind:kind||'shell'});
+ if(S.log.length>250)S.log=S.log.slice(-250);save();
+}
+
+/* ---------- terminal ---------- */
+var out=$('#out'),tin=$('#tin');
+function print(txt,cls){
+ var frag=document.createDocumentFragment();
+ String(txt).split('\n').forEach(function(line){
+  var d=document.createElement('div');
+  if(cls)d.className='o-'+cls;
+  d.textContent=line||' ';
+  frag.appendChild(d);
+ });
+ out.appendChild(frag);out.scrollTop=out.scrollHeight;
+}
+function cwdLabel(){var c=W().cwd;return c?'~/'+c:'~'}
+function syncPrompt(){var v=cwdLabel();$('#cwd').textContent=v;$('#curPath').textContent=v+'/'}
+function args(s){
+ var o=[],cur='',q=null;
+ for(var i=0;i<s.length;i++){var c=s.charAt(i);
+  if(q){if(c===q){q=null;continue}cur+=c}
+  else if(c==='"'||c==="'"){q=c}
+  else if(c===' '){if(cur){o.push(cur);cur=''}}
+  else cur+=c;
+ }
+ if(cur)o.push(cur);return o;
+}
+
+/* ---------- command registry ---------- */
+var CMDS=[];
+function cmd(o){CMDS.push(o);return o}
+function findCmd(n){for(var i=0;i<CMDS.length;i++){if(CMDS[i].n===n||(CMDS[i].al||[]).indexOf(n)>=0)return CMDS[i]}return null}
+
+cmd({n:'help',a:'[command]',c:'system',d:'List every command, or detail one',run:function(a){
+ if(a[0]){var c=findCmd(a[0]);if(!c){print('No such command: '+a[0],'err');return}
+  print(c.n+(c.a?' '+c.a:''),'ok');print(c.d);print('runs on: '+c.w,'dim');return}
+ var g={};
+ CMDS.forEach(function(c){if(!c.h){(g[c.c]=g[c.c]||[]).push(c)}});
+ print('Sovereign Shell 2.0 · '+CMDS.filter(function(c){return !c.h}).length+' commands','ok');
+ Object.keys(g).forEach(function(k){
+  print('');print('  '+k.toUpperCase(),'cmd');
+  g[k].forEach(function(c){print('   '+pad(c.n+(c.a?' '+c.a:''),32)+c.d)});
+ });
+}});
+cmd({n:'clear',al:['cls'],c:'system',d:'Clear the terminal buffer',w:'browser',run:function(){out.innerHTML=''}});
+cmd({n:'pwd',c:'files',d:'Print the current directory',w:'local fs',run:function(){print('/'+W().cwd)}});
+cmd({n:'whoami',c:'system',d:'Local session identity',w:'browser',run:function(){print('sovereign@local · no account · no telemetry')}});
+cmd({n:'date',c:'system',d:'Current local date and time',w:'browser',run:function(){print(new Date().toString())}});
+cmd({n:'version',al:['ver'],c:'system',d:'Shell and state version',w:'browser',run:function(){print('Sovereign v4 · state v'+S.v+' · '+CMDS.length+' commands')}});
+cmd({n:'theme',a:'<name>',c:'system',d:'sovereign | midnight | amber | violet | paper',w:'browser',run:function(a){
+ var names=['sovereign','midnight','amber','violet','paper'];
+ if(!a[0]){print('available: '+names.join(', '));print('current: '+S.settings.theme);return}
+ if(names.indexOf(a[0])<0){print('unknown theme: '+a[0],'err');return}
+ S.settings.theme=a[0];save();applySettings();print('theme → '+a[0],'ok');
+}});
+cmd({n:'perf',c:'system',d:'Measured main-thread performance counters',w:'browser',run:function(){
+ print('  FPS            '+perf.fps+'  (requestAnimationFrame samples)','ok');
+ print('  frame lag      '+perf.lag+' ms over 16.7 ms budget');
+ print('  long tasks     '+perf.lt+' block(s) > 50 ms'+(perf.worst?' · worst '+perf.worst+' ms':''));
+ print('  JS heap        '+(perf.mem?perf.mem.toFixed(1)+' MB':'n/a — performance.memory not exposed'));
+ print('  storage        '+$('#sSt').textContent);
+ print('These are real browser counters. There is no host CPU, RAM or process access.','dim');
+}});
+cmd({n:'ps',c:'system',d:'Task table — browser main thread only',w:'browser',run:function(){
+ print('  TASK              VALUE');
+ print('  rendering         '+perf.fps+' fps');
+ print('  long tasks        '+perf.lt);
+ print('  heap              '+(perf.mem?perf.mem.toFixed(1)+' MB':'n/a'));
+ print('No host processes are visible to a browser. This is the honest ceiling.','warn');
+}});
+cmd({n:'ls',al:['dir'],a:'[-la] [path]',c:'files',d:'List directory contents',w:'local fs',run:function(a){
+ var lng=false,tgt=null;
+ a.forEach(function(x){if(x==='-l'||x==='-la'||x==='-a')lng=true;else tgt=x});
+ var p=join(W().cwd,tgt||'.');
+ if(!isDir(p)){
+  var f=FS()[p];
+  if(f)print(p.split('/').pop()+'  '+bytes((f.content||'').length));
+  else print('Not found: '+(tgt||p),'err');
+  return;
+ }
+ var items=listDir(p);
+ if(!items.length){print('(empty directory)','dim');return}
+ items.forEach(function(it){
+  var fp=p?p+'/'+it.name:it.name;
+  var size=it.dir?'—':bytes((FS()[fp].content||'').length);
+  print(it.dir?'d  '+it.name+'/':'−  '+it.name+(lng?pad('',Math.max(1,26-it.name.length))+size:''));
+ });
+}});
+cmd({n:'cd',a:'[path]',c:'files',d:'Change directory',w:'local fs',run:function(a){
+ var p=join(W().cwd,a[0]||'~');
+ if(!isDir(p)){print('No such directory: '+(a[0]||'~'),'err');return}
+ W().cwd=p;save();renderTree();syncPrompt();
+}});
+cmd({n:'mkdir',a:'<dir>',c:'files',d:'Create a directory',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: mkdir <dir>','err');return}
+ var p=join(W().cwd,a[0]);
+ if(p&&isDir(p)){print('Already exists: '+p,'warn');return}
+ FS()[p]={type:'dir'};save();renderTree();print('created '+p+'/','ok');
+}});
+cmd({n:'touch',a:'<file>',c:'files',d:'Create an empty file',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: touch <file>','err');return}
+ var p=join(W().cwd,a[0]);
+ if(FS()[p]){print('Already exists: '+p,'warn');return}
+ var e=writeFile(p,'');if(e){print(e,'err');return}
+ save();renderTree();print('created '+p,'ok');
+}});
+cmd({n:'cat',a:'<file>',c:'files',d:'Print a file',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: cat <file>','err');return}
+ var f=FS()[join(W().cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file: '+a[0],'err');return}
+ print(f.content||'(empty)');
+}});
+cmd({n:'write',a:'<file> <text>',c:'files',d:'Overwrite a file',w:'local fs',run:function(a){
+ if(a.length<2){print('usage: write <file> <text>','err');return}
+ var e=writeFile(join(W().cwd,a[0]),a.slice(1).join(' ')+'\n');
+ if(e){print(e,'err');return}
+ save();renderTree();print('wrote '+join(W().cwd,a[0]),'ok');
+}});
+cmd({n:'append',a:'<file> <text>',c:'files',d:'Append a line to a file',w:'local fs',run:function(a){
+ if(a.length<2){print('usage: append <file> <text>','err');return}
+ var e=writeFile(join(W().cwd,a[0]),a.slice(1).join(' ')+'\n',true);
+ if(e){print(e,'err');return}
+ save();renderTree();print('appended','ok');
+}});
+cmd({n:'echo',a:'<text> [> file]',c:'system',d:'Print text or redirect into a file',w:'browser',run:function(a){
+ var raw=a.join(' '),m=raw.match(/^(.*?)\s*>\s*(\S+)$/);
+ if(m){
+  var p=join(W().cwd,m[2]),e=writeFile(p,m[1].replace(/^["']|["']$/g,'')+'\n');
+  if(e){print(e,'err');return}
+  save();renderTree();print('wrote '+p,'ok');return;
+ }
+ print(raw.replace(/^["']|["']$/g,''));
+}});
+cmd({n:'rm',al:['del'],a:'[-r] <path>',c:'files',d:'Remove a file or directory',w:'local fs',run:function(a){
+ var rec=false,tgt=null;
+ a.forEach(function(x){if(x==='-r'||x==='-rf')rec=true;else tgt=x});
+ if(!tgt){print('usage: rm [-r] <path>','err');return}
+ var p=join(W().cwd,tgt);
+ if(!p){print('Refusing to remove the workspace root','err');return}
+ if(!FS()[p]&&!isDir(p)){print('Not found: '+tgt,'err');return}
+ if(isDir(p)&&!rec){print('is a directory — use rm -r','err');return}
+ var n=rmPath(p);save();renderTree();renderProj();print('removed '+n+' item(s)','ok');
+}});
+cmd({n:'tree',a:'[path]',c:'files',d:'ASCII tree of the workspace',w:'local fs',run:function(a){
+ var root=join(W().cwd,a[0]||'.'),lines=[];
+ (function walk(p,d){
+  listDir(p).forEach(function(it){
+   var full=p?p+'/'+it.name:it.name;
+   lines.push(new Array(d+1).join('  ')+(d?'└─ ':'')+it.name+(it.dir?'/':''));
+   if(it.dir&&d<4)walk(full,d+1);
+  });
+ })(root,0);
+ print(root+'/','ok');print(lines.length?lines.join('\n'):'(empty)');
+}});
+cmd({n:'open',al:['edit'],a:'<file>',c:'files',d:'Open a file in the editor',w:'browser',run:function(a){
+ if(!a[0]){print('usage: open <file>','err');return}
+ var p=join(W().cwd,a[0]),f=FS()[p];
+ if(!f||f.type!=='file'){print('No such file: '+a[0],'err');return}
+ openEditor(p);
+}});
+cmd({n:'find',a:'<term>',c:'files',d:'Find files by name or content',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: find <term>','err');return}
+ var q=a.join(' ').toLowerCase(),hits=[],f=FS();
+ for(var k in f){
+  if(f[k].type!=='file')continue;
+  if(k.toLowerCase().indexOf(q)>=0||String(f[k].content).toLowerCase().indexOf(q)>=0)hits.push(k);
+ }
+ print(hits.length?hits.join('\n'):'No matches for "'+q+'"',hits.length?'':'dim');
+}});
+cmd({n:'wc',a:'<file>',c:'files',d:'Count lines, words and bytes',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: wc <file>','err');return}
+ var f=FS()[join(W().cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file','err');return}
+ var body=f.content||'',l=body.split('\n').length,w=body.trim()?body.trim().split(/\s+/).length:0;
+ print(pad(String(l),6)+pad(String(w),8)+pad(bytes(body.length),10)+a[0]);
+}});
+cmd({n:'git',a:'<init|status|add|commit|log|clone>',c:'git',d:'Local git model plus real read-only clone',w:'local fs + API',run:async function(a){
+ var we=W(),g=we.git||(we.git={init:false,staged:[],commits:[]}),sub=a[0];
+ if(sub==='init'){g.init=true;save();print('Initialized empty local repository in '+cwdLabel(),'ok');return}
+ if(sub==='status'){
+  var files=Object.keys(FS()).filter(function(k){return FS()[k].type==='file'});
+  print('On branch main','ok');
+  print('repository '+(g.init?'initialized':'not initialized')+' · '+g.commits.length+' commit(s)');
+  print('');
+  print('Staged ('+g.staged.length+'):'+(g.staged.length?'':' nothing'));
+  g.staged.slice(0,12).forEach(function(f){print('   + '+f,'ok')});
+  print('');
+  print('tracked files '+files.length);
+  return;
+ }
+ if(sub==='add'){
+  if(!a[1]){print('usage: git add <path|.>','err');return}
+  var all=Object.keys(FS()).filter(function(k){return FS()[k].type==='file'});
+  if(a[1]==='.')g.staged=all.slice();
+  else{var p=join(we.cwd,a[1]);g.staged=all.filter(function(k){return k===p||k.indexOf(p+'/')===0})}
+  save();print('staged '+g.staged.length+' file(s)','ok');return;
+ }
+ if(sub==='commit'){
+  var mi=a.indexOf('-m'),msg=mi>=0?a.slice(mi+1).join(' '):'update';
+  if(!g.staged.length){print('nothing staged — run git add . first','err');return}
+  g.commits.unshift({msg:msg,date:Date.now(),n:g.staged.length});
+  g.staged=[];save();logEvent('commit: '+msg,'git');
+  print('[main '+Math.random().toString(16).slice(2,9)+'] '+msg+' · committed locally','ok');return;
+ }
+ if(sub==='log'){
+  if(!g.commits.length){print('no commits yet','dim');return}
+  g.commits.slice(0,10).forEach(function(c){
+   print('commit '+Math.random().toString(16).slice(2,9)+'  '+c.msg,'ok');
+   print('   '+new Date(c.date).toLocaleString()+' · '+c.n+' files');
+  });return;
+ }
+ if(sub==='clone'){
+  if(!a[1]){print('usage: git clone <owner/repo>','err');return}
+  await cloneRepo(a[1]);return;
+ }
+ print('git: unknown subcommand "'+(sub||'')+'"','err');
+ print('supported: init, status, add, commit, log, clone','dim');
+}});
+cmd({n:'npm',a:'install | run build',c:'build',d:'Virtual install / build trigger',w:'browser',run:async function(a){
+ if(a[0]==='install'||a[0]==='i'||(a[0]==='run'&&a[1]==='build')){await runPipeline(true);return}
+ print('npm: supported → npm install, npm run build','dim');
+}});
+cmd({n:'create-app',al:['scaffold'],a:'<name> [landing|docs|blank]',c:'build',d:'Scaffold a web app project',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: create-app <name> [landing|docs|blank]','err');return}
+ var n=a[0].replace(/[^a-zA-Z0-9-_]/g,'-');
+ if(isDir(n)||FS()[n]){print('Already exists: '+n,'err');return}
+ var t=a[1]||'landing';
+ addProject(FS(),n,t==='docs'?tplDocs(n):t==='blank'?tplBlank(n):tplLanding(n));
+ W().project=n;save();renderTree();renderProj();logEvent('scaffolded '+n,'build');
+ print('Scaffolded '+n+'/ ('+t+')','ok');print('Run "build" to bundle and preview it.','dim');
+}});
+cmd({n:'projects',al:['apps'],c:'build',d:'List buildable projects',w:'local fs',run:function(){
+ var f=FS(),ids=[];
+ for(var k in f){if(k.slice(-11)==='/index.html')ids.push(k.slice(0,-11))}
+ print(ids.length?ids.map(function(i){return '  '+i+(i===W().project?'  ← active':'')}).join('\n'):'none yet — try create-app demo','dim');
+}});
+cmd({n:'build',c:'build',d:'Run install → lint → build → preview',w:'browser',run:async function(){setPanel('build');await runPipeline(false)}});
+cmd({n:'preview',c:'build',d:'Rebuild and open the preview',w:'browser',run:async function(){setPanel('build');await runPipeline(true)}});
+cmd({n:'search',al:['repos'],a:'<query>',c:'network',d:'Search real public repositories',w:'GitHub API',run:async function(a){
+ if(!a.length){print('usage: search <query>','err');return}
+ var q=a.join(' ');
+ print('GET /search/repositories?q='+q,'dim');
+ try{
+  var d=await api('/search/repositories?q='+encodeURIComponent(q)+'&per_page=8&sort=stars');
+  print(d.items.length+' results · '+S.gh.latency+'ms','ok');
+  d.items.forEach(function(r){print('  '+pad(r.full_name,34)+'★'+pad(String(r.stargazers_count),7)+(r.language||'—'))});
+  S.gh.repos=d.items.map(function(r){return {full_name:r.full_name,stars:r.stargazers_count,lang:r.language}});
+  S.gh.q=q;save();renderRepos();
+  print('"git clone owner/repo" pulls real file contents.','dim');
+ }catch(e){
+  print('Search failed: '+e.message,'err');
+  print('Rate limit or CORS. Add a token to lift the anonymous limit.','dim');
+ }
+}});
+cmd({n:'connect',c:'network',d:'Open the GitHub token dialog',w:'GitHub API',run:function(){openGh()}});
+cmd({n:'github',c:'network',d:'Connection status and measured latency',w:'GitHub API',run:function(){
+ print('token: '+(S.token?'connected'+(S.gh.user?' as @'+S.gh.user:''):'not connected'));
+ print('latency: '+(S.gh.latency!=null?S.gh.latency+'ms':'n/a'));
+ print('last search: '+(S.gh.q||'none'));
+}});
+cmd({n:'curl',a:'<url>',c:'network',d:'Attempt a fetch (subject to CORS)',w:'browser',run:async function(a){
+ if(!a[0]){print('usage: curl <url>','err');return}
+ try{
+  var t0=performance.now(),r=await fetch(a[0]),x=await r.text();
+  print('HTTP '+r.status+' · '+Math.round(performance.now()-t0)+'ms · '+bytes(x.length),'ok');
+  print(x.slice(0,500));
+ }catch(e){
+  print('Blocked: '+e.message,'err');
+  print('Most origins send no CORS headers to browsers.','dim');
+ }
+}});
+cmd({n:'history',c:'system',d:'Recent commands in this workspace',w:'browser',run:function(){
+ var h=W().history||[];
+ print(h.length?h.slice(-20).join('\n'):'(no history)','dim');
+}});
+cmd({n:'export',c:'system',d:'Download a workspace backup',w:'browser',run:function(){doExport()}});
+cmd({n:'import',c:'system',d:'Restore a workspace backup',w:'browser',run:function(){$('#impFile').click()}});
+cmd({n:'settings',c:'system',d:'Open settings',w:'browser',run:function(){applySettings();$('#setDlg').showModal()}});
+cmd({n:'reset',c:'system',d:'Wipe the local workspace',w:'browser',h:true,run:function(){Store.del(KEY);S=seed();save();location.reload()}});
+
+/* ---------- exec ---------- */
+var hi=-1;
+async function exec(raw){
+ var line=String(raw).trim();if(!line)return;
+ print('PS '+cwdLabel()+'> '+line,'cmd');
+ var h=W().history||[];
+ if(h[h.length-1]!==line)h.push(line);
+ if(h.length>200)h=h.slice(-200);
+ W().history=h;save();
+ var av=args(line),name=av.shift(),c=findCmd(name);
+ if(!c){print('command not found: '+name,'err');print('type "help" for the list','dim');return}
+ try{await c.run(av)}catch(e){print('error: '+(e&&e.message?e.message:e),'err')}
+ save();renderTree();paintPerf();
+}
+
+/* ---------- github ---------- */
+async function api(path){
+ var h={Accept:'application/vnd.github+json'};
+ if(S.token)h.Authorization='Bearer '+S.token;
+ var t0=performance.now();
+ var res=await fetch('https://api.github.com'+path,{headers:h});
+ S.gh.latency=Math.round(performance.now()-t0);
+ $('#sLat').textContent='latency '+S.gh.latency+'ms';
+ if(!res.ok){
+  var m='GitHub '+res.status;
+  if(res.status===401)m='GitHub 401 — token rejected';
+  if(res.status===403)m='GitHub 403 — rate limited';
+  if(res.status===404)m='GitHub 404 — not found or private';
+  throw new Error(m);
+ }
+ return res.json();
+}
+function b64(enc){
+ try{
+  var bin=atob(String(enc).replace(/\s/g,''));
+  var arr=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(arr);
+ }catch(e){return null}
+}
+var CLONE_MAX=60;
+async function cloneRepo(spec){
+ spec=String(spec).replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/^\/+|\/+$/g,'');
+ if(spec.split('/').length<2){print('usage: git clone owner/repo','err');return}
+ var local=spec.split('/')[1];
+ var f=FS(),n=0,skipped=0,dirs=0;
+ print('Cloning '+spec+' → '+local+'/','dim');
+ print('recursive contents API · limit '+CLONE_MAX+' files','dim');
+ f[local]={type:'dir'};
+ async function walk(path,base){
+  var items;
+  try{items=await api('/repos/'+spec+'/contents/'+(path||''))}
+  catch(e){print('  ! '+path+' — '+e.message,'err');return}
+  if(!Array.isArray(items))return;
+  for(var i=0;i<items.length;i++){
+   if(n>=CLONE_MAX){skipped+=items.length-i;break}
+   var it=items[i],dest=base+'/'+it.name;
+   if(it.type==='dir'){
+    dirs++;f[dest]={type:'dir'};
+    if(base.split('/').length<4)await walk(it.path,dest);
+    continue;
+   }
+   if(it.type!=='file')continue;
+   if(it.size>300000){print('  · skip '+dest+' ('+bytes(it.size)+')','dim');skipped++;continue}
+   try{
+    var d=await api('/repos/'+spec+'/contents/'+it.path);
+    var txt=b64(d.content);
+    f[dest]={type:'file',content:txt==null?'// binary or undecodable: '+it.path+'\n':txt};
+    n++;
+   }catch(e){
+    f[dest]={type:'file',content:'// fetch failed: '+it.path+' — '+e.message+'\n'};
+    skipped++;
+   }
+   await sleep(45);
+   if(n%10===0)print('  fetched '+n+' files…','dim');
+  }
+ }
+ await walk('',local);
+ save();renderTree();renderProj();
+ logEvent('cloned '+spec+' ('+n+' files)','git');
+ print('');
+ print('Cloned '+n+' file(s) · '+dirs+' folder(s) into '+local+'/','ok');
+ if(skipped)print(skipped+' item(s) skipped (size, limit or fetch failure)','warn');
+ print('Real file contents pulled through the GitHub contents API.','dim');
+ if(!W().project){W().project=local;save();renderProj()}
+}
+
+/* ---------- build ---------- */
+var building=false;
+function bundle(proj){
+ var f=FS(),key=proj+'/index.html';
+ if(!f[key])return {error:'no index.html in '+(proj||'root')};
+ var html=f[key].content||'',missing=[];
+ html=html.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi,function(m,href){
+  if(/^(https?:)?\/\//.test(href))return m;
+  var file=f[join(proj,href)];
+  if(file&&file.type==='file')return '<style>\n'+file.content+'\n</style>';
+  missing.push(href);return m;
+ });
+ html=html.replace(/<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,function(m,src){
+  if(/^(https?:)?\/\//.test(src))return m;
+  var file=f[join(proj,src)];
+  if(file&&file.type==='file')return '<script>\n'+file.content+'\n<\/script>';
+  missing.push(src);return m;
+ });
+ return {html:html,missing:missing};
+}
+function blog(msg,color){
+ var b=$('#blog');
+ if(b.dataset.clean!=='1'){b.innerHTML='';b.dataset.clean='1'}
+ var d=document.createElement('div');
+ d.textContent=msg;
+ if(color)d.style.color='var(--'+color+')';
+ b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+function stage(s,cls,label){
+ var el=document.querySelector('.ps[data-s="'+s+'"]');
+ if(!el)return;
+ el.classList.remove('done','run','err');
+ if(cls)el.classList.add(cls);
+ el.querySelector('.st').textContent=label;
+}
+function projList(){
+ var f=FS(),ids=[];
+ for(var k in f){if(k.slice(-11)==='/index.html')ids.push(k.slice(0,-11))}
+ return ids;
+}
+function runPipeline(fromTerm){
+ return (async function(){
+  if(building){if(fromTerm)print('pipeline already running','warn');return}
+  var proj=W().project;
+  if(!proj||!FS()[proj+'/index.html']){
+   proj=projList()[0]||null;
+   if(!proj){
+    if(fromTerm)print('no buildable project — run create-app demo landing','err');
+    else toast('No buildable project','e');
+    return;
+   }
+   W().project=proj;save();renderProj();
+  }
+  building=true;
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  ['install','lint','build','preview'].forEach(function(s){stage(s,'','READY')});
+  logEvent('build '+proj,'build');
+
+  stage('install','run','RUNNING');blog('▸ install  resolving virtual package graph…');
+  await sleep(300);
+  var n=Object.keys(FS()).filter(function(k){return k.indexOf(proj+'/')===0&&FS()[k].type==='file'}).length;
+  stage('install','done','OK');blog('  install  '+n+' local files · no network fetch');
+
+  stage('lint','run','RUNNING');blog('▸ lint     ' +proj+'/');
+  await sleep(240);
+  var b=bundle(proj);
+  if(b.error){stage('lint','err','FAIL');blog('  lint     '+b.error,'r');building=false;if(fromTerm)print(b.error,'err');return}
+  stage('lint','done','OK');
+  blog('  lint     '+(b.missing.length?'missing '+b.missing.join(', '):'clean — no broken local refs'),b.missing.length?'a':'g');
+
+  stage('build','run','RUNNING');blog('▸ build    inlining assets');
+  await sleep(280);
+  var size=new Blob([b.html]).size;
+  stage('build','done','OK');
+  blog('  build    bundle '+bytes(size)+' · '+(b.html.match(/<script/gi)||[]).length+' script block(s)');
+
+  stage('preview','run','RUNNING');blog('▸ preview  mounting sandboxed frame');
+  await sleep(220);
+  $('#pv').srcdoc=b.html;
+  $('#pvUrl').textContent='local://'+proj+'/index.html';
+  stage('preview','done','LIVE');
+  blog('  preview  local://'+proj+'/index.html — not published','g');
+
+  W().builds=W().builds||{};
+  W().builds[proj]={when:Date.now(),ok:!b.missing.length,size:size,issues:b.missing.length,html:b.html};
+  save();building=false;
+
+  if(fromTerm){
+   print('Install [ok]  Lint [ok]  Build [ok]  Preview [ok]','ok');
+   print('Preview local://'+proj+'/index.html ('+bytes(size)+') — not published','ok');
+  }else toast('Build complete · '+proj);
+  renderProj();paintPerf();
+ })();
+}
+function setProj(p){
+ if(!p)return;
+ W().project=p;save();renderProj();
+ ['install','lint','build','preview'].forEach(function(s){stage(s,'','READY')});
+ var rec=(W().builds||{})[p];
+ if(rec){
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  blog('restored build · '+(rec.ok?'clean':'warnings')+' · '+bytes(rec.size),rec.ok?'g':'a');
+  blog('  '+new Date(rec.when).toLocaleString());
+  if(rec.html){try{$('#pv').srcdoc=rec.html;$('#pvUrl').textContent='local://'+p+'/index.html'}catch(e){}}
+  ['install','lint','build','preview'].forEach(function(s){stage(s,'done',s==='preview'?'LIVE':'OK')});
+ }else{
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  blog('selected '+p+' — run the pipeline');
+ }
+}
+
+/* ---------- real perf meter ---------- */
+var perf={fps:0,lag:0,lt:0,worst:0,mem:null};
+(function loop(){
+ var last=performance.now(),frames=0,t0=last,maxLag=0;
+ function frame(t){
+  frames++;
+  var lag=t-last-16.7;
+  if(lag>maxLag)maxLag=lag;
+  last=t;
+  if(t-t0>=1000){
+   perf.fps=Math.round(frames*1000/(t-t0));
+   perf.lag=Math.round(maxLag*10)/10;
+   frames=0;maxLag=0;t0=t;
+   paintPerf();
+  }
+  requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+ try{
+  var po=new PerformanceObserver(function(l){
+   var es=l.getEntries();
+   for(var i=0;i<es.length;i++){
+    perf.lt++;
+    var d=Math.round(es[i].duration);
+    if(d>perf.worst)perf.worst=d;
+   }
+  });
+  po.observe({entryTypes:['longtask']});
+ }catch(e){}
+})();
+function paintPerf(){
+ var fp=$('#mFps'),lg=$('#mLag'),lt=$('#mLt'),mm=$('#mMem');
+ if(fp)fp.textContent=perf.fps||'—';
+ if($('#mFpsB'))$('#mFpsB').style.width=Math.min(100,Math.round((perf.fps/60)*100))+'%';
+ if(lg)lg.textContent=(perf.lag?perf.lag.toFixed(1):'0')+' ms';
+ if($('#mLagB'))$('#mLagB').style.width=Math.min(100,Math.round((perf.lag/50)*100))+'%';
+ if(lt)lt.textContent=perf.lt;
+ if($('#mLtD'))$('#mLtD').textContent=perf.worst?('worst '+perf.worst+' ms'):'no >50ms blocks';
+ if($('#mLtB'))$('#mLtB').style.width=Math.min(100,perf.lt*10)+'%';
+ var pm=performance.memory;
+ if(pm&&pm.usedJSHeapSize){
+  perf.mem=pm.usedJSHeapSize/1048576;
+  var lim=pm.jsHeapSizeLimit/1048576;
+  if(mm)mm.textContent=perf.mem.toFixed(1)+' MB';
+  if($('#mMemD'))$('#mMemD').textContent='of '+lim.toFixed(0)+' MB ceiling';
+  if($('#mMemB'))$('#mMemB').style.width=Math.max(2,Math.min(100,(perf.mem/lim)*100))+'%';
+ }else{
+  if(mm)mm.textContent='n/a';
+  if($('#mMemD'))$('#mMemD').textContent='heap API not exposed';
+  if($('#mMemB'))$('#mMemB').style.width='2%';
+ }
+ (async function(){
+  var used=0;
+  try{
+   if(navigator.storage&&navigator.storage.estimate){
+    var e=await navigator.storage.estimate();used=e.usage||0;
+   }
+  }catch(e){}
+  if(!used){try{used=new Blob([JSON.stringify(S)]).size}catch(e){used=JSON.stringify(S).length}}
+  $('#sSt').textContent=bytes(used);
+  $('#sPersist').textContent=Store.ok?'persisted':'memory only';
+ })();
+}
+
+/* ---------- render ---------- */
+var panel='files';
+function setPanel(p){
+ panel=p;
+ $$('.mob [data-p]').forEach(function(b){b.classList.toggle('on',b.dataset.p===p)});
+ [['files','#pFiles'],['term','#pTerm'],['build','#pBuild']].forEach(function(x){
+  var el=$(x[1]);if(el)el.classList.toggle('on',x[0]===p);
+ });
+ if(p==='term')setTimeout(function(){tin.focus()},40);
+}
+function renderWs(){
+ var el=$('#wsTabs'),keys=Object.keys(S.workspaces);
+ el.innerHTML='';
+ keys.forEach(function(k){
+  var w=S.workspaces[k],b=document.createElement('div');
+  b.className='wt'+(k===S.active?' on':'');
+  b.innerHTML='<b>'+esc(w.name)+'</b>'+(keys.length>1?'<span class="x" data-k="'+esc(k)+'" title="Close">×</span>':'');
+  b.onclick=function(e){
+   if(e.target.dataset.k){
+    if(!confirm('Close workspace "'+w.name+'"? Its files are deleted locally.'))return;
+    delete S.workspaces[k];
+    if(S.active===k)S.active=Object.keys(S.workspaces)[0];
+    save();renderAll();toast('Closed '+w.name);return;
+   }
+   S.active=k;save();renderAll();toast('Workspace: '+w.name);
+  };
+  el.appendChild(b);
+ });
+ var add=document.createElement('div');
+ add.className='wt';add.style.color='var(--f)';add.textContent='＋';
+ add.title='New workspace';
+ add.onclick=function(){openCreate('workspace')};
+ el.appendChild(add);
+}
+function renderTree(){
+ var el=$('#tree'),items=listDir(W().cwd);
+ syncPrompt();
+ if(!items.length){el.innerHTML='<div class="empty">This folder is empty.<br>Create a file to start.</div>';return}
+ el.innerHTML='';
+ if(W().cwd){
+  var up=document.createElement('button');
+  up.className='tr dir';up.innerHTML='<span>▴</span><span>..</span>';
+  up.onclick=function(){W().cwd=join(W().cwd,'..');save();renderTree()};
+  el.appendChild(up);
+ }
+ items.forEach(function(it){
+  var path=W().cwd?W().cwd+'/'+it.name:it.name;
+  var b=document.createElement('button');
+  b.className='tr'+(it.dir?' dir':'');
+  b.innerHTML='<span>'+(it.dir?'▸':'·')+'</span><span>'+esc(it.name)+(it.dir?'/':'')+'</span><span class="mt">'+(it.dir?'dir':bytes((FS()[path].content||'').length))+'</span>';
+  b.onclick=function(){
+   if(it.dir){W().cwd=path;save();renderTree();return}
+   openEditor(path);
+  };
+  el.appendChild(b);
+ });
+}
+function renderProj(){
+ var sel=$('#projSel'),ids=projList();
+ sel.innerHTML=ids.length?'':'<option value="">no projects</option>';
+ ids.forEach(function(id){
+  var o=document.createElement('option');
+  o.value=id;o.textContent=id;
+  if(id===W().project)o.selected=true;
+  sel.appendChild(o);
+ });
+ $('#sCmd').textContent=CMDS.filter(function(c){return !c.h}).length+' commands';
+}
+function renderRepos(){
+ var el=$('#rlist');
+ if(!S.gh.repos.length){el.innerHTML='<p class="empty">Search to browse real public repositories.</p>';return}
+ el.innerHTML='';
+ S.gh.repos.forEach(function(r){
+  var row=document.createElement('div');row.className='rr';
+  var d=document.createElement('div');
+  d.innerHTML='<b>'+esc(r.full_name)+'</b><small>★ '+r.stars+' · '+esc(r.lang||'—')+'</small>';
+  var b=document.createElement('button');b.textContent='clone';
+  b.onclick=function(){setPanel('term');exec('git clone '+r.full_name)};
+  row.appendChild(d);row.appendChild(b);el.appendChild(row);
+ });
+}
+function renderGh(){
+ var lbl=S.gh.user?'@'+S.gh.user:(S.token?'connected':'● GitHub');
+ $('#ghLbl').textContent=lbl;
+ $('#sGit').textContent=S.token?('github '+(S.gh.user?'@'+S.gh.user:'connected')):'github disconnected';
+ $('#disBtn').style.display=S.token?'block':'none';
+}
+var catQ='';
+function renderCommandsQuick(){
+ var qs=['help','ls -la','git status','create-app demo landing','build','git clone sindresorhus/awesome','perf','search react dashboard'];
+ $('#quick').innerHTML=qs.map(function(c){return '<button class="qc" data-c="'+esc(c)+'">'+esc(c)+'</button>'}).join('');
+}
+$('#quick').addEventListener('click',function(e){
+ var b=e.target.closest('[data-c]');if(!b)return;
+ setPanel('term');exec(b.dataset.c);
+});
+
+/* ---------- palette (fuzzy) ---------- */
+var palIdx=0,palItems=[];
+function fuzzy(str,q){
+ str=String(str).toLowerCase();q=q.toLowerCase();
+ if(!q)return 1;
+ var i=0,s=0;
+ for(var j=0;j<str.length&&i<q.length;j++){if(str.charAt(j)===q.charAt(i)){s+=2;i++}}
+ if(i<q.length)return -1;
+ return s-Math.floor(str.length/40);
+}
+function openPalette(){
+ $('#palIn').value='';buildPalette('');$('#palDlg').showModal();
+ setTimeout(function(){$('#palIn').focus()},50);
+}
+function buildPalette(q){
+ var items=[];
+ CMDS.forEach(function(c){
+  if(c.h)return;
+  items.push({k:c.n+(c.a?' '+c.a:''),d:c.d,t:'cmd',
+   run:function(){closeDlg();setPanel('term');tin.value=c.n+' ';tin.focus()}});
+ });
+ var f=FS();
+ Object.keys(f).forEach(function(p){
+  if(f[p].type!=='file')return;
+  items.push({k:p,d:bytes((f[p].content||'').length)+' · local file',t:'file',
+   run:function(){closeDlg();openEditor(p)}});
+ });
+ items=items.concat([
+  {k:'run build pipeline',d:'install → lint → build → preview',t:'action',run:function(){closeDlg();setPanel('build');runPipeline(false)}},
+  {k:'new workspace',d:'Create an isolated workspace',t:'action',run:function(){closeDlg();openCreate('workspace')}},
+  {k:'new project',d:'Scaffold a web app',t:'action',run:function(){closeDlg();openCreate('app')}},
+  {k:'new file',d:'Create a file here',t:'action',run:function(){closeDlg();openCreate('file')}},
+  {k:'export workspace',d:'Download JSON backup',t:'action',run:function(){closeDlg();doExport()}},
+  {k:'import workspace',d:'Restore a backup',t:'action',run:function(){closeDlg();$('#impFile').click()}},
+  {k:'settings',d:'Theme, font size, glow',t:'action',run:function(){closeDlg();applySettings();$('#setDlg').showModal()}},
+  {k:'connect github',d:'Add a personal access token',t:'action',run:function(){closeDlg();openGh()}}
+ ]);
+ if(q){
+  var scored=[];
+  items.forEach(function(it){
+   var s=Math.max(fuzzy(it.k,q),fuzzy(it.d,q)*0.55);
+   if(s>0)scored.push({it:it,s:s});
+  });
+  scored.sort(function(a,b){return b.s-a.s});
+  items=scored.map(function(x){return x.it});
+ }
+ palItems=items.slice(0,40);palIdx=0;
+ $('#pres').innerHTML=palItems.map(function(p,i){
+  return '<button class="pr'+(i===0?' sel':'')+'" data-i="'+i+'"><code>'+esc(p.k)+'</code><em>'+esc(p.d)+'</em><i>'+p.t.toUpperCase()+'</i></button>';
+ }).join('')||'<p class="empty">No matches.</p>';
+}
+function closeDlg(){['#palDlg','#ghDlg','#crDlg','#edDlg','#setDlg'].forEach(function(s){var d=$(s);if(d&&d.open)d.close()})}
+
+/* ---------- misc ui ---------- */
+function toast(msg,type){
+ var d=document.createElement('div');
+ d.className='toast'+(type==='e'?' e':'');
+ d.textContent=msg;
+ $('#toasts').appendChild(d);
+ setTimeout(function(){d.remove()},3000);
+}
+function applySettings(){
+ var st=S.settings;
+ document.documentElement.setAttribute('data-theme',st.theme);
+ $('#out').style.fontSize=st.font+'px';
+ $('#tin').style.fontSize=st.font+'px';
+ document.body.classList.toggle('glow',!!st.glow);
+ $('#themeSel').value=st.theme;$('#fontSel').value=String(st.font);$('#glowT').checked=!!st.glow;
+}
+function openEditor(p){
+ var f=FS()[p];
+ $('#edPath').value=p;
+ $('#edBody').value=f?f.content:'';
+ $('#edTitle').textContent=p.split('/').pop();
+ $('#edDlg').showModal();
+ setTimeout(function(){$('#edBody').focus()},50);
+}
+function openGh(){$('#ghErr').textContent='';$('#ghDlg').showModal();setTimeout(function(){$('#tok').focus()},50)}
+function doExport(){
+ var c=JSON.parse(JSON.stringify(S));
+ c.token='';
+ var blob=new Blob([JSON.stringify(c,null,2)],{type:'application/json'});
+ var a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='sovereign-v4-'+new Date().toISOString().slice(0,10)+'.json';
+ a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+ logEvent('exported workspace','system');
+ toast('Exported (token excluded)');
+}
+var crMode='file';
+function openCreate(m){
+ crMode=m;
+ $('#crTitle').textContent={file:'New file',folder:'New folder',workspace:'New workspace',app:'Create app'}[m];
+ $('#crErr').textContent='';
+ if(m==='app'){
+  $('#crFields').innerHTML='<label class="lbl" for="crName">PROJECT NAME</label><input id="crName" class="in" placeholder="my-site" spellcheck="false">'+
+   '<label class="lbl" for="crTpl">TEMPLATE</label><select id="crTpl" class="in"><option value="landing">Landing page</option><option value="docs">Docs site</option><option value="blank">Blank</option></select>';
+ }else if(m==='workspace'){
+  $('#crFields').innerHTML='<label class="lbl" for="crName">WORKSPACE NAME</label><input id="crName" class="in" placeholder="side-project" spellcheck="false">';
+ }else{
+  $('#crFields').innerHTML='<label class="lbl" for="crName">PATH (relative to '+esc(cwdLabel())+')</label><input id="crName" class="in" placeholder="'+(m==='file'?'notes.md':'src')+'" spellcheck="false">';
+ }
+ $('#crDlg').showModal();
+ setTimeout(function(){var e=$('#crName');if(e)e.focus()},50);
+}
+function confirmCreate(){
+ var nm=($('#crName')?$('#crName').value:'').trim();
+ if(!nm){$('#crErr').textContent='Enter a name.';return}
+ if(crMode==='workspace'){
+  var id=nm.toLowerCase().replace(/[^a-z0-9-_]/g,'-');
+  if(S.workspaces[id]){$('#crErr').textContent='Workspace already exists.';return}
+  S.workspaces[id]={name:nm,files:{'README.md':{type:'file',content:'# '+nm+'\n'}},cwd:'',project:null,git:{init:false,staged:[],commits:[]},history:[],builds:{},created:Date.now()};
+  S.active=id;save();renderAll();$('#crDlg').close();toast('Workspace created');
+  return;
+ }
+ if(crMode==='app'){
+  var pn=nm.replace(/[^a-zA-Z0-9-_]/g,'-');
+  if(isDir(pn)||FS()[pn]){$('#crErr').textContent='That project already exists.';return}
+  var t=$('#crTpl').value;
+  addProject(FS(),pn,t==='docs'?tplDocs(pn):t==='blank'?tplBlank(pn):tplLanding(pn));
+  W().project=pn;save();renderTree();renderProj();
+  logEvent('scaffolded '+pn,'build');
+  $('#crDlg').close();toast('Created '+pn+'/');setProj(pn);setPanel('build');
+  return;
+ }
+ var path=join(W().cwd,nm);
+ if(crMode==='folder'){
+  FS()[path]={type:'dir'};
+ }else{
+  if(FS()[path]){$('#crErr').textContent='That file already exists.';return}
+  var e=writeFile(path,'');
+  if(e){$('#crErr').textContent=e;return}
+ }
+ save();renderTree();$('#crDlg').close();toast('Created '+path);
+}
+
+/* ---------- wiring ---------- */
+$$('.mob [data-p]').forEach(function(b){b.onclick=function(){setPanel(b.dataset.p)}});
+$('#palB').onclick=openPalette;
+$('#ghB').onclick=openGh;
+$('#setB').onclick=function(){applySettings();$('#setDlg').showModal()};
+$('#newFile').onclick=function(){openCreate('file')};
+$('#newDir').onclick=function(){openCreate('folder')};
+$('#newWs').onclick=function(){openCreate('workspace')};
+$('#newApp').onclick=function(){openCreate('app')};
+$('#clr').onclick=function(){out.innerHTML=''};
+$('#buildBtn').onclick=function(){runPipeline(false)};
+$('#projSel').onchange=function(){setProj(this.value)};
+$('#crOk').onclick=confirmCreate;
+$('#edSave').onclick=function(){
+ var p=$('#edPath').value.trim().replace(/^\/+/,'');
+ if(!p){toast('Path required','e');return}
+ var e=writeFile(p,$('#edBody').value);
+ if(e){toast(e,'e');return}
+ save();renderTree();renderProj();$('#edDlg').close();
+ logEvent('edited '+p,'edit');toast('Saved '+p);
+};
+$('#tform').onsubmit=function(e){e.preventDefault();var v=tin.value;tin.value='';hi=-1;exec(v)};
+tin.addEventListener('keydown',function(e){
+ var h=W().history||[];
+ if(e.key==='ArrowUp'){
+  e.preventDefault();if(!h.length)return;
+  hi=hi<0?h.length-1:Math.max(0,hi-1);
+  tin.value=h[hi];return;
+ }
+ if(e.key==='ArrowDown'){
+  e.preventDefault();if(hi<0)return;
+  hi++;
+  if(hi>=h.length){hi=-1;tin.value=''}else tin.value=h[hi];
+  return;
+ }
+ if(e.key==='Tab'){
+  e.preventDefault();
+  var v=tin.value,parts=v.split(' ');
+  if(parts.length<=1){
+   var m=CMDS.filter(function(c){return c.n.indexOf(v)===0}).map(function(c){return c.n});
+   if(m.length===1)tin.value=m[0]+' ';
+   else if(m.length>1)print(m.join('  '),'dim');
+  }else{
+   var items=listDir(W().cwd).map(function(i){return i.name+(i.dir?'/':'')});
+   var lastPart=parts[parts.length-1];
+   var mt=items.filter(function(i){return i.indexOf(lastPart)===0});
+   if(mt.length===1){parts[parts.length-1]=mt[0].replace(/\/$/,'');tin.value=parts.join(' ')}
+   else if(mt.length>1)print(mt.join('  '),'dim');
+  }
+ }
+});
+document.addEventListener('keydown',function(e){
+ var k=(e.key||'').toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();openPalette();return}
+ if((e.ctrlKey||e.metaKey)&&k==='l'){e.preventDefault();out.innerHTML='';return}
+ if(e.key==='Escape')closeDlg();
+});
+$('#palIn').addEventListener('input',function(){buildPalette(this.value)});
+$('#palIn').addEventListener('keydown',function(e){
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  e.preventDefault();
+  palIdx=Math.max(0,Math.min(palItems.length-1,palIdx+(e.key==='ArrowDown'?1:-1)));
+  $$('.pr').forEach(function(b,i){b.classList.toggle('sel',i===palIdx)});
+  var s=$$('.pr')[palIdx];if(s)s.scrollIntoView({block:'nearest'});
+ }else if(e.key==='Enter'){
+  e.preventDefault();
+  var it=palItems[palIdx];if(it)it.run();
+ }
+});
+$('#pres').onclick=function(e){
+ var b=e.target.closest('[data-i]');if(!b)return;
+ var it=palItems[parseInt(b.dataset.i,10)];if(it)it.run();
+};
+$('#valBtn').onclick=async function(){
+ var t=$('#tok').value.trim();
+ if(!t){$('#ghErr').textContent='Paste a token first.';return}
+ $('#ghErr').textContent='Validating…';
+ S.token=t;
+ try{
+  var u=await api('/user');
+  S.gh.user=u.login;save();$('#ghErr').textContent='';$('#ghDlg').close();renderGh();
+  toast('Connected as @'+u.login);
+  logEvent('github connected as @'+u.login,'git');
+ }catch(e){
+  S.token='';save();
+  $('#ghErr').textContent=e.message+' — check token scopes.';
+ }
+};
+$('#disBtn').onclick=function(){
+ S.token='';S.gh.user=null;save();$('#ghDlg').close();renderGh();
+ toast('GitHub disconnected');
+};
+var repoT=null;
+$('#repoQ').addEventListener('input',function(){
+ var v=this.value.trim();clearTimeout(repoT);
+ if(v.length<2)return;
+ repoT=setTimeout(function(){doSearch(v)},500);
+});
+async function doSearch(q){
+ var el=$('#rlist');
+ el.innerHTML='<p class="empty">Querying api.github.com…</p>';
+ try{
+  var d=await api('/search/repositories?q='+encodeURIComponent(q)+'&per_page=8&sort=stars');
+  S.gh.repos=d.items.map(function(r){return {full_name:r.full_name,stars:r.stargazers_count,lang:r.language}});
+  S.gh.q=q;save();renderRepos();paintPerf();
+ }catch(e){
+  el.innerHTML='<p class="empty">Search failed: '+esc(e.message)+'<br>Rate limit or CORS.</p>';
+ }
+}
+$('#reload').onclick=function(){
+ if(S.gh.q)doSearch(S.gh.q);else toast('Type a search query first');
+};
+$('#themeSel').onchange=function(){S.settings.theme=this.value;save();applySettings()};
+$('#fontSel').onchange=function(){S.settings.font=parseInt(this.value,10)||11;save();applySettings()};
+$('#glowT').onchange=function(){S.settings.glow=this.checked;save();applySettings()};
+$('#expB').onclick=doExport;
+$('#impB').onclick=function(){$('#impFile').click()};
+$('#impFile').onchange=function(e){
+ var f=e.target.files[0];if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+  try{
+   var d=JSON.parse(r.result);
+   if(!d||!d.workspaces||!d.active)throw new Error('not a Sovereign backup');
+   d.token='';
+   if(!d.gh)d.gh={repos:[],latency:null,user:null,q:''};
+   S=d;save();applySettings();renderAll();renderGh();toast('Workspace imported');
+  }catch(err){toast('Import failed: '+err.message,'e')}
+ };
+ r.readAsText(f);
+ e.target.value='';
+};
+['#palDlg','#ghDlg','#crDlg','#edDlg','#setDlg'].forEach(function(s){
+ var d=$(s);
+ if(d)d.addEventListener('click',function(e){if(e.target===d)d.close()});
+});
+
+/* ---------- boot ---------- */
+function renderAll(){renderWs();renderTree();renderProj();renderRepos();renderGh();syncPrompt();setProj(W().project)}
+applySettings();renderAll();renderCommandsQuick();
+print('Sovereign Shell 2.0 — local-first browser terminal','ok');
+print('state v4 · real GitHub API · measured perf counters · in-page previews','dim');
+print('Type help, or Ctrl+K for the palette. No host shell access.','dim');
+print('','dim');
+logEvent('session started','system');
+save();
+paintPerf();
+if(!S.gh.latency){
+ (async function(){
+  try{
+   var t0=performance.now();
+   await fetch('https://api.github.com/rate_limit',{headers:{Accept:'application/vnd.github+json'}});
+   S.gh.latency=Math.round(performance.now()-t0);
+   $('#sLat').textContent='latency '+S.gh.latency+'ms';
+   save();
+  }catch(e){
+   $('#sLat').textContent='latency n/a (blocked)';
+  }
+ })();
+}
+window.addEventListener('resize',function(){setPanel(panel)});
+})();
+</script>
+</template>

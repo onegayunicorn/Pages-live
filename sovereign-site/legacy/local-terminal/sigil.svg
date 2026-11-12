@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Sovereign sigil">
+  <defs>
+    <linearGradient id="sigilStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c4a4ff" />
+      <stop offset="1" stop-color="#6f3bd6" />
+    </linearGradient>
+    <radialGradient id="sigilGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a879ff" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#a879ff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="320" height="320" fill="#0c0618" />
+  <circle cx="160" cy="160" r="150" fill="url(#sigilGlow)" />
+  <g fill="none" stroke="#33205c" stroke-width="1">
+    <path d="M0 80h320M0 160h320M0 240h320M80 0v320M160 0v320M240 0v320" opacity="0.45" />
+  </g>
+  <path d="M160 26 294 160 160 294 26 160Z" fill="none" stroke="url(#sigilStroke)" stroke-width="7" stroke-linejoin="round" />
+  <path d="M160 96 224 160 160 224 96 160Z" fill="#a879ff" opacity="0.32" />
+  <path d="M124 160h72" stroke="#efe9ff" stroke-width="12" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" role="img" aria-label="Clothing tier part sheet">
+  <rect width="640" height="220" fill="#0c0618" />
+  <text x="16" y="24" font-family="ui-monospace,monospace" font-size="11" fill="#806da8">CLOTHING TIER BANK — 6 GARMENT LAYERS (0 rags → 5 sovereign plate)</text>
+  <g stroke-width="1.6" fill="none">
+    <path d="M28 180c2-38 30-52 62-52s60 14 62 52z" stroke="#403261" />
+    <path d="M160 180c2-38 30-52 62-52s60 14 62 52z" stroke="#5c7ba8" />
+    <path d="M292 180c2-38 30-52 62-52s60 14 62 52z" stroke="#a879ff" />
+    <path d="M424 180c2-38 30-52 62-52s60 14 62 52z" stroke="#3ddbd9" />
+    <path d="M28 96c2-26 30-38 62-38s60 12 62 38z" stroke="#ff9d5c" />
+    <path d="M160 96c2-26 30-38 62-38s60 12 62 38z" stroke="#ffc46b" />
+    <path d="M292 96c2-26 30-38 62-38s60 12 62 38z" stroke="#a879ff" opacity="0.5" />
+    <path d="M424 96c2-26 30-38 62-38s60 12 62 38z" stroke="#3ddbd9" opacity="0.5" />
+  </g>
+  <g stroke="#0c0618" stroke-width="2" fill="#a879ff" opacity="0.20">
+    <path d="M292 180c2-38 30-52 62-52s60 14 62 52z" />
+    <path d="M424 180c2-38 30-52 62-52s60 14 62 52z" />
+  </g>
+  <g font-family="ui-monospace,monospace" font-size="10" fill="#5c4c80">
+    <text x="60" y="206" text-anchor="middle">tier 0</text>
+    <text x="192" y="206" text-anchor="middle">tier 1</text>
+    <text x="324" y="206" text-anchor="middle">tier 2</text>
+    <text x="456" y="206" text-anchor="middle">tier 3</text>
+    <text x="588" y="206" text-anchor="middle">tier 4</text>
+  </g>
+  <text x="588" y="120" font-family="ui-monospace,monospace" font-size="10" fill="#5c4c80" text-anchor="middle">tier 5</text>
+</svg>

@@ -1,0 +1,407 @@
+package com.sovereign.workspace
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+
+/**
+ * SOVEREIGN — native WebView container.
+ * ---------------------------------------------------------------------------
+ * Responsibilities
+ *  1. Serve the exported SPA from `src/main/assets/` over a *real* https origin
+ *     (`https://appassets.androidplatform.net/`) instead of `file://`.
+ *     That single detail is what makes IndexedDB, localStorage and service
+ *     workers behave exactly as they do in a browser; `file://` origins are
+ *     opaque and quietly break persistence on many WebView builds.
+ *  2. Register the `AndroidBridge` JavascriptInterface that js/bridge.js probes
+ *     before sending anything (`window.AndroidBridge.postMessage`).
+ *  3. Push messages back into the web layer by evaluating
+ *     `window.__sovereignNativeReceive(<json>)`.
+ *
+ * The container is intentionally offline: no INTERNET permission is declared
+ * in the manifest and no cleartext traffic is allowed.
+ */
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TAG = "SovereignWeb"
+        private const val ASSET_HOST = "appassets.androidplatform.net"
+
+        /**
+         * The web export is staged as a self-contained subtree inside the APK:
+         *
+         *   app/src/main/assets/sovereign-app-export/index.html
+         *   app/src/main/assets/sovereign-app-export/css/styles.css
+         *   app/src/main/assets/sovereign-app-export/js/*.js
+         *
+         * The path handler below maps the `/assets/` URL prefix onto the
+         * assets root, so this resolves to that subtree and every relative
+         * import inside index.html (`./css/…`, `./js/…`) stays inside it.
+         * Dropping the export at the assets root instead only requires
+         * changing this constant to `/assets/index.html`.
+         */
+        private const val WEB_ROOT = "sovereign-app-export"
+        private const val ENTRY_URL = "https://$ASSET_HOST/assets/$WEB_ROOT/index.html"
+        private const val BRIDGE_NAME = "AndroidBridge"
+    }
+
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var webView: WebView
+    private lateinit var assetLoader: WebViewAssetLoader
+
+    /** Privileged shell session (PTY when the NDK module is present). */
+    private lateinit var shell: PtyShell
+
+    /** Guarded /sys and /proc access. */
+    private lateinit var hardware: HardwareBridge
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(ASSET_HOST)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        rootLayout = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#0C0618"))
+        }
+        setContentView(rootLayout)
+
+        webView = buildWebView()
+        rootLayout.addView(webView)
+
+        // Native services. Both emit envelopes straight back into the web layer
+        // through sendToWeb(), so js/bridge.js sees one uniform stream.
+        shell = PtyShell { envelope -> sendToWeb(envelope) }
+        hardware = HardwareBridge { envelope -> sendToWeb(envelope) }
+
+        webView.loadUrl(ENTRY_URL)
+        registerBackHandler()
+    }
+
+    // ── WebView configuration ───────────────────────────────────────────────
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildWebView(): WebView {
+        val view = WebView(this)
+        view.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        view.setBackgroundColor(Color.parseColor("#0C0618"))
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
+        view.overScrollMode = WebView.OVER_SCROLL_NEVER
+
+        with(view.settings) {
+            // --- the app is a JS SPA: this is the whole point ---
+            javaScriptEnabled = true
+
+            // --- local persistence (IndexedDB + localStorage) ---
+            domStorageEnabled = true
+            databaseEnabled = true
+            setSupportMultipleWindows(false)
+
+            // Files are served through WebViewAssetLoader, so raw file:// access
+            // stays OFF. This is the secure configuration, not a shortcut.
+            allowFileAccess = false
+            allowContentAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+
+            // --- offline first: never phone home, never mix content ---
+            cacheMode = WebSettings.LOAD_DEFAULT
+            blockNetworkLoads = false // asset loader responses still flow here
+            blockNetworkImage = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setGeolocationEnabled(false)
+            javaScriptCanOpenWindowsAutomatically = false
+
+            // --- chrome-free rendering, fixed text zoom ---
+            textZoom = 100
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            mediaPlaybackRequiresUserGesture = true
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            view.settings.safeBrowsingEnabled = false
+        }
+
+        // The bridge object must be added BEFORE loadUrl so the web layer's
+        // first `NativeBridge.isNative` probe already reports "native".
+        view.addJavascriptInterface(AndroidBridge(), BRIDGE_NAME)
+
+        view.webViewClient = object : WebViewClient() {
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                val url = request.url
+                // Everything inside the sandbox is allowed; anything else is
+                // refused because this build has no network permission at all.
+                if (url.host == ASSET_HOST) return false
+                Log.w(TAG, "blocked off-app navigation: $url")
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                Log.i(TAG, "page ready: $url")
+            }
+        }
+
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                Log.d(TAG, "console[${message.messageLevel()}] ${message.message()} @${message.sourceId()}:${message.lineNumber()}")
+                return true
+            }
+        }
+
+        return view
+    }
+
+    // ── JS bridge ───────────────────────────────────────────────────────────
+
+    /**
+     * Injected as `window.AndroidBridge`.
+     *
+     * IMPORTANT: JavascriptInterface methods run on a background thread, so
+     * anything touching the UI is posted with runOnUiThread.
+     */
+    private inner class AndroidBridge {
+
+        /**
+         * Single entry point used by js/bridge.js:
+         *   window.AndroidBridge.postMessage(JSON.stringify(envelope))
+         */
+        @JavascriptInterface
+        fun postMessage(envelope: String?) {
+            Log.i(TAG, "bridge ← $envelope")
+            val payload = envelope ?: return
+            runOnUiThread { handleEnvelope(payload) }
+        }
+
+        /** Synchronous capability probe: `AndroidBridge.platform()` */
+        @JavascriptInterface
+        fun platform(): String {
+            val info = JSONObject()
+            info.put("platform", "android")
+            info.put("sdk", Build.VERSION.SDK_INT)
+            info.put("model", Build.MODEL)
+            info.put("brand", Build.BRAND)
+            info.put("container", "sovereign-webview")
+            return info.toString()
+        }
+
+        /** Native toast, so the shell can surface confirmations natively. */
+        @JavascriptInterface
+        fun toast(message: String?) {
+            val text = message ?: return
+            runOnUiThread { Toast.makeText(this@MainActivity, text, Toast.LENGTH_SHORT).show() }
+        }
+
+        /** Keep the screen awake during long forge sessions. */
+        @JavascriptInterface
+        fun keepAwake(enabled: Boolean) {
+            runOnUiThread {
+                if (enabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+    }
+
+    /** Route an inbound envelope to a native action, then echo back. */
+    private fun handleEnvelope(raw: String) {
+        val envelope = try {
+            JSONObject(raw)
+        } catch (err: Exception) {
+            Log.w(TAG, "malformed envelope: $raw", err)
+            return
+        }
+
+        val command = envelope.optString("command", "noop")
+        val payload = envelope.optJSONObject("payload") ?: JSONObject()
+
+        when (command) {
+            "app.ready" -> {
+                Log.i(TAG, "web layer ready · theme=${payload.optString("theme")} profiles=${payload.optInt("profiles")}")
+                sendToWeb(
+                    JSONObject().apply {
+                        put("command", "app.ack")
+                        put("payload", JSONObject().apply {
+                            put("theme", payload.optString("theme", "violet"))
+                            put("version", Build.VERSION.RELEASE)
+                        })
+                    }
+                )
+            }
+
+            "profile.deploy" -> {
+                val name = payload.optString("name", "profile")
+                val slug = payload.optString("slug", "unknown")
+                Log.i(TAG, "deploy requested → $slug")
+                Toast.makeText(this, "Deployed $name", Toast.LENGTH_SHORT).show()
+                sendToWeb(
+                    JSONObject().apply {
+                        put("command", "profile.live")
+                        put("payload", JSONObject().apply { put("slug", slug) })
+                    }
+                )
+            }
+
+            "view.changed" -> Log.d(TAG, "view → ${payload.optString("view")}")
+
+            "bridge.ping" -> sendToWeb(
+                JSONObject().apply {
+                    put("command", "bridge.pong")
+                    put("payload", JSONObject().apply {
+                        put("at", System.currentTimeMillis())
+                        put("transport", "native")
+                    })
+                }
+            )
+
+            /* ── kernel transport ─────────────────────────────────────────── */
+
+            "shell.pty.open" -> sendToWeb(
+                shell.open(
+                    payload.optInt("cols", 80),
+                    payload.optInt("rows", 24),
+                    payload.optString("shell", "/system/bin/sh"),
+                    payload.optBoolean("privileged", false)
+                )
+            )
+
+            "shell.pty.write" -> {
+                val data = payload.optString("data", "")
+                if (data.isEmpty()) {
+                    Log.w(TAG, "pty write with no data")
+                } else if (!shell.write(data)) {
+                    Log.w(TAG, "pty write dropped — no live session")
+                }
+            }
+
+            "shell.pty.resize" -> sendToWeb(
+                shell.resize(payload.optInt("cols", 80), payload.optInt("rows", 24))
+            )
+
+            "shell.pty.close" -> shell.close()
+
+            "shell.exec" -> {
+                val line = payload.optString("line", "")
+                when {
+                    line.isBlank() -> Log.w(TAG, "empty shell.exec")
+                    shell.exec(line) -> Log.i(TAG, "exec → $line")
+                    else -> sendToWeb(
+                        JSONObject().apply {
+                            put("command", "shell.stderr")
+                            put("payload", JSONObject().apply {
+                                put("text", "no live session — run `pty open` first\n")
+                            })
+                        }
+                    )
+                }
+            }
+
+            "hw.read" -> hardware.read(
+                payload.optString("path", ""),
+                payload.optString("node", "")
+            )
+
+            "hw.write" -> hardware.write(
+                payload.optString("path", ""),
+                payload.optString("value", "")
+            )
+
+            "root.probe" -> shell.probeRoot()
+
+            else -> Log.d(TAG, "unhandled command: $command")
+        }
+    }
+
+    /**
+     * Push a message into the web layer.
+     * js/bridge.js exposes `window.__sovereignNativeReceive` for exactly this.
+     */
+    private fun sendToWeb(message: JSONObject) {
+        val quoted = JSONObject.quote(message.toString())
+        val script = "window.__sovereignNativeReceive && window.__sovereignNativeReceive($quoted);"
+        webView.evaluateJavascript(script, null)
+    }
+
+    // ── lifecycle ───────────────────────────────────────────────────────────
+
+    /**
+     * SPA-aware back navigation: the router writes `#/view` history entries, so
+     * hardware back walks the four views before it leaves the app.
+     */
+    private fun registerBackHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    moveTaskToBack(true)
+                }
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        webView.resumeTimers()
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        webView.pauseTimers()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        // Hang up the child shell before the WebView stops listening.
+        if (this::shell.isInitialized) {
+            shell.close()
+        }
+        webView.removeJavascriptInterface(BRIDGE_NAME)
+        webView.loadUrl("about:blank")
+        webView.destroy()
+        super.onDestroy()
+    }
+}

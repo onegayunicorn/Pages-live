@@ -1,0 +1,947 @@
+/**
+ * SOVEREIGN — js/commands.js
+ * ---------------------------------------------------------------------------
+ * The shell's command registry.
+ *
+ * Every entry is a plain object:
+ *   { name, args, desc, group, hints?, run(ctx, argv, raw) }
+ *
+ * `run` may be async. It receives an app-provided context object (`ctx`) whose
+ * contract is documented in js/app.js — the registry never touches the DOM
+ * directly, which keeps commands testable and the shell swappable.
+ *
+ * `hints()` is read by the offline Predictor at completion time, so argument
+ * suggestions always reflect the live local store.
+ */
+
+import * as State from './state.js';
+import { NativeBridge, Predictor, analyseIntent } from './bridge.js';
+import {
+  ARCHETYPES,
+  CLOTHING_TIERS,
+  DISTRICTS,
+  FEATURE_BANK,
+  HAIR_STYLES,
+  HEAD_BLENDS,
+  SKIN_TONES,
+  VOICES,
+  matrixSummary,
+} from './avatar.js';
+import * as Hardware from './hardware.js';
+
+/* ── helpers ────────────────────────────────────────────────────────────── */
+
+/** POSIX-ish tokenizer that honours single and double quotes. */
+function parseArgs(raw) {
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let match = re.exec(String(raw || ''));
+  while (match) {
+    out.push(match[1] !== undefined ? match[1] : match[2] !== undefined ? match[2] : match[3]);
+    match = re.exec(String(raw || ''));
+  }
+  return out;
+}
+
+const pad = (value, width) => String(value).padEnd(width, ' ');
+
+const stamp = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/** Live profile hints for the predictor. */
+const profileHints = () =>
+  State.listProfiles().map((p) => ({
+    value: p.slug,
+    label: p.name,
+    desc: `${p.config.archetype} · ${p.slug}${p.deployedAt ? ' · live' : ''}`,
+  }));
+
+const printMatrix = (ctx, profile) => {
+  ctx.out(`  operator   ${profile.name}`, 'accent');
+  ctx.out(`  handle     ${profile.slug}`);
+  ctx.out(`  id         ${profile.id}`, 'dim');
+  ctx.out('  ── matrix ───────────────────────────────', 'dim');
+  ctx.out(`  head blend       ${pad(profile.config.headBlend, 3)}  ${HEAD_BLENDS[profile.config.headBlend]}`, 'out');
+  ctx.out(`  blend mix        ${pad(profile.config.blendMix, 3)}  ${profile.config.blendMix}% toward parent B`, 'out');
+  ctx.out(`  hair overlay     ${pad(profile.config.hairOverlay, 3)}  ${HAIR_STYLES[profile.config.hairOverlay]}`, 'out');
+  ctx.out(
+    `  skin complexion  ${pad(profile.config.skin, 3)}  ${SKIN_TONES[profile.config.skin]}`,
+    'out'
+  );
+  ctx.out(`  facial features  ${pad(profile.config.features, 3)}  ${FEATURE_BANK[profile.config.features]}`, 'out');
+  ctx.out(
+    `  clothing tier    ${pad(profile.config.clothingTier, 3)}  ${CLOTHING_TIERS[profile.config.clothingTier].name}`,
+    'out'
+  );
+  ctx.out(`  archetype        ${profile.config.archetype}`, 'out');
+  ctx.out(`  district         ${profile.config.district}`, 'out');
+  ctx.out(`  voiceprint       ${profile.config.voice}`, 'out');
+  ctx.out('  ── record ───────────────────────────────', 'dim');
+  ctx.out(`  created    ${stamp(profile.createdAt)}`, 'dim');
+  ctx.out(`  updated    ${stamp(profile.updatedAt)}`, 'dim');
+  ctx.out(`  deployed   ${profile.deployedAt ? stamp(profile.deployedAt) : 'never'}`, profile.deployedAt ? 'ok' : 'dim');
+  if (profile.note) ctx.out(`  note       ${profile.note}`, 'dim');
+};
+
+/* ── registry ───────────────────────────────────────────────────────────── */
+
+export const COMMANDS = [
+  /* ── core ─────────────────────────────────────────────────────────────── */
+  {
+    name: 'help',
+    args: '[command]',
+    group: 'core',
+    desc: 'List every command, or detail one.',
+    hints: () => COMMANDS.map((c) => ({ value: c.name, label: c.name, desc: c.desc })),
+    run(ctx, argv) {
+      if (argv.length) {
+        const target = COMMANDS.find((c) => c.name === String(argv[0]).toLowerCase());
+        if (!target) {
+          ctx.out(`no such command: ${argv[0]} — try \`help\``, 'err');
+          return;
+        }
+        ctx.out(`${target.name} ${target.args}`, 'accent');
+        ctx.out(`  ${target.desc}`);
+        ctx.out(`  group: ${target.group}`, 'dim');
+        ctx.out(`  usage: ${target.name}${target.args ? ` ${target.args}` : ''}`, 'dim');
+        return;
+      }
+      ctx.out('SOVEREIGN SHELL — command registry', 'accent');
+      ctx.out('');
+      const groups = new Map();
+      COMMANDS.forEach((cmd) => {
+        if (!groups.has(cmd.group)) groups.set(cmd.group, []);
+        groups.get(cmd.group).push(cmd);
+      });
+      Array.from(groups.keys())
+        .sort()
+        .forEach((group) => {
+          ctx.out(`── ${group} ${'─'.repeat(Math.max(2, 34 - group.length))}`, 'dim');
+          groups
+            .get(group)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .forEach((cmd) => {
+              const usage = `${cmd.name}${cmd.args ? ` ${cmd.args}` : ''}`;
+              ctx.out(`  ${pad(usage, 22)} ${cmd.desc}`, 'out');
+            });
+        });
+      ctx.out('');
+      ctx.out('Tab or → accepts the highlighted prediction · ↑ ↓ walks history.', 'dim');
+    },
+  },
+  {
+    name: 'clear',
+    args: '',
+    group: 'core',
+    desc: 'Clear the scrollback (no data is touched).',
+    run(ctx) {
+      ctx.clear();
+      ctx.out('scrollback cleared — store untouched', 'dim');
+    },
+  },
+  {
+    name: 'echo',
+    args: '<text…>',
+    group: 'core',
+    desc: 'Print the arguments back.',
+    run(ctx, argv) {
+      ctx.out(argv.length ? argv.join(' ') : '', 'out');
+    },
+  },
+  {
+    name: 'date',
+    args: '',
+    group: 'core',
+    desc: 'Device clock (no network time source).',
+    run(ctx) {
+      ctx.out(`${new Date().toString()}`, 'out');
+      ctx.out('source: local system clock', 'dim');
+    },
+  },
+  {
+    name: 'history',
+    args: '',
+    group: 'core',
+    desc: 'Show the local command history buffer.',
+    run(ctx) {
+      const rows = State.getHistory();
+      if (!rows.length) {
+        ctx.out('history buffer empty', 'dim');
+        return;
+      }
+      rows.forEach((line, index) => ctx.out(`  ${String(index + 1).padStart(3, ' ')}  ${line}`, 'out'));
+    },
+  },
+
+  /* ── state ────────────────────────────────────────────────────────────── */
+  {
+    name: 'status',
+    args: '',
+    group: 'state',
+    desc: 'Storage backend, bridge mode, theme and counters.',
+    hints: () => [],
+    run(ctx) {
+      const s = State.stats();
+      const uptime = Math.max(0, Math.round((Date.now() - ctx.bootTime) / 1000));
+      ctx.out('SOVEREIGN STATUS', 'accent');
+      ctx.out(`  storage backend  ${s.mode}`, s.mode === 'memory' ? 'warn' : 'ok');
+      ctx.out(`  profiles         ${s.profiles} (${s.seeds} seeded, ${s.deployed} deployed)`, 'out');
+      ctx.out(`  active operator  ${s.active || 'none'}`, s.active ? 'ok' : 'dim');
+      ctx.out(`  theme            ${s.theme}`, 'out');
+      ctx.out(`  payload size     ${(s.bytes / 1024).toFixed(1)} kB`, 'dim');
+      ctx.out(`  native bridge    ${NativeBridge.mode}`, NativeBridge.isNative ? 'ok' : 'dim');
+      ctx.out(`  predictor        ${Predictor.stats().commands} commands · ${Predictor.stats().phrases} phrases`, 'dim');
+      ctx.out(`  uptime           ${uptime}s`, 'dim');
+      if (s.mode === 'memory') {
+        ctx.out('  ⚠ storage is memory-only: records vanish on reload', 'warn');
+      }
+    },
+  },
+  {
+    name: 'sysinfo',
+    args: '',
+    group: 'state',
+    desc: 'Container + runtime report.',
+    run(ctx) {
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown';
+      ctx.out('RUNTIME', 'accent');
+      ctx.out(`  user agent   ${ua}`, 'out');
+      ctx.out(`  language     ${typeof navigator !== 'undefined' ? navigator.language : 'n/a'}`, 'dim');
+      ctx.out(`  viewport     ${window.innerWidth}×${window.innerHeight}`, 'dim');
+      ctx.out(`  dpr          ${window.devicePixelRatio || 1}`, 'dim');
+      ctx.out(`  online       ${navigator.onLine ? 'yes (unused)' : 'no — fully offline'}`, 'dim');
+      ctx.out(`  indexedDB    ${typeof window.indexedDB === 'undefined' ? 'missing' : 'present'}`, 'dim');
+      ctx.out(`  host         ${NativeBridge.isNative ? 'android webview' : 'desktop browser'}`, 'dim');
+    },
+  },
+  {
+    name: 'whoami',
+    args: '',
+    group: 'state',
+    desc: 'Identify the deployed operator.',
+    run(ctx) {
+      const id = State.getPref('activeProfile', '');
+      const profile = State.getProfile(id);
+      if (!profile) {
+        ctx.out('unregistered operator', 'warn');
+        ctx.out('forge a profile in the Builder, then `deploy <handle>`', 'dim');
+        return;
+      }
+      ctx.out(`${profile.name}`, 'accent');
+      ctx.out(`  handle   ${profile.slug}`);
+      ctx.out(`  archetype ${profile.config.archetype} · ${profile.config.district}`, 'out');
+      ctx.out(`  deployed ${profile.deployedAt ? stamp(profile.deployedAt) : 'never'}`, 'dim');
+    },
+  },
+  {
+    name: 'ls',
+    args: '[profiles|commands|themes]',
+    group: 'state',
+    desc: 'Enumerate stored records, commands or themes.',
+    hints: () => [
+      { value: 'profiles', label: 'profiles', desc: 'records in the local store' },
+      { value: 'commands', label: 'commands', desc: 'shell registry' },
+      { value: 'themes', label: 'themes', desc: 'layout variants' },
+    ],
+    run(ctx, argv) {
+      const what = String(argv[0] || 'profiles').toLowerCase();
+      if (what === 'commands') {
+        COMMANDS.forEach((cmd) => ctx.out(`  ${pad(cmd.name, 12)} ${cmd.desc}`, 'out'));
+        return;
+      }
+      if (what === 'themes') {
+        const current = State.getTheme();
+        State.THEMES.forEach((theme) =>
+          ctx.out(`  ${theme === current ? '*' : ' '} ${pad(theme, 9)}${theme === 'violet' ? 'boot default' : ''}`, theme === current ? 'accent' : 'out')
+        );
+        return;
+      }
+      const rows = State.listProfiles();
+      if (!rows.length) {
+        ctx.out('no records in the local store', 'dim');
+        return;
+      }
+      ctx.out(`  ${pad('HANDLE', 22)} ${pad('OPERATOR', 18)} ${pad('TIER', 5)} UPDATED`, 'dim');
+      rows.forEach((p) =>
+        ctx.out(
+          `  ${pad(p.slug, 22)} ${pad(p.name, 18)} ${pad(p.config.clothingTier, 5)} ${stamp(p.updatedAt)}${p.deployedAt ? '  ●live' : ''}`,
+          'out'
+        )
+      );
+    },
+  },
+  {
+    name: 'schema',
+    args: '',
+    group: 'state',
+    desc: 'Dump the character part banks used by the Builder.',
+    run(ctx) {
+      ctx.out('PART BANKS (local, deterministic)', 'accent');
+      const bank = (title, rows) => {
+        ctx.out(`── ${title}`, 'dim');
+        rows.forEach((value, index) => ctx.out(`  ${pad(index, 3)} ${value}`, 'out'));
+      };
+      bank('head blends', HEAD_BLENDS);
+      bank('hair overlays', HAIR_STYLES);
+      bank('skin complexions', SKIN_TONES);
+      bank('facial features', FEATURE_BANK);
+      bank('clothing tiers', CLOTHING_TIERS.map((tier) => tier.name));
+      bank('archetypes', ARCHETYPES);
+      bank('districts', DISTRICTS);
+      bank('voiceprints', VOICES);
+    },
+  },
+
+  /* ── profiles ─────────────────────────────────────────────────────────── */
+  {
+    name: 'profile',
+    args: '<handle|name>',
+    group: 'profiles',
+    desc: 'Print one stored matrix.',
+    hints: profileHints,
+    run(ctx, argv) {
+      if (!argv.length) {
+        ctx.out('usage: profile <handle>', 'err');
+        return;
+      }
+      const profile = State.findProfile(argv.join(' '));
+      if (!profile) {
+        ctx.out(`no record matches "${argv.join(' ')}"`, 'err');
+        ctx.out('run `ls` for handles', 'dim');
+        return;
+      }
+      printMatrix(ctx, profile);
+    },
+  },
+  {
+    name: 'save',
+    args: '[name]',
+    group: 'profiles',
+    desc: 'Write the Builder draft into the vault.',
+    run: async (ctx, argv) => {
+      const config = ctx.getConfig();
+      const name = argv.join(' ').trim() || ctx.getConfigName() || 'Unnamed Operator';
+      const record = await State.saveFromConfig(name, config, { id: ctx.getLoadedId() });
+      ctx.out(`saved ${record.name} → ${record.id}`, 'ok');
+      ctx.out(`  handle ${record.slug} · store ${State.getMode()}`, 'dim');
+      ctx.toast(`Saved ${record.name}`, 'ok');
+    },
+  },
+  {
+    name: 'edit',
+    args: '<handle|name>',
+    group: 'profiles',
+    desc: 'Load a record into the Builder.',
+    hints: profileHints,
+    run(ctx, argv) {
+      if (!argv.length) {
+        ctx.out('usage: edit <handle>', 'err');
+        return;
+      }
+      const profile = State.findProfile(argv.join(' '));
+      if (!profile) {
+        ctx.out(`no record matches "${argv.join(' ')}"`, 'err');
+        return;
+      }
+      ctx.loadProfile(profile.id);
+      ctx.out(`loaded ${profile.name} into the builder`, 'ok');
+    },
+  },
+  {
+    name: 'deploy',
+    args: '<handle|name>',
+    group: 'profiles',
+    desc: 'Hand a profile matrix to the bridge and mark it live.',
+    hints: profileHints,
+    run: async (ctx, argv) => {
+      if (!argv.length) {
+        ctx.out('usage: deploy <handle>', 'err');
+        return;
+      }
+      const profile = State.findProfile(argv.join(' '));
+      if (!profile) {
+        ctx.out(`no record matches "${argv.join(' ')}"`, 'err');
+        return;
+      }
+      const cfg = profile.config;
+      ctx.out(`[deploy] resolving  ${profile.slug}`, 'out');
+      await ctx.stream(
+        [
+          { text: `[deploy] matrix     head=${cfg.headBlend} mix=${cfg.blendMix} hair=${cfg.hairOverlay} skin=${cfg.skin} feat=${cfg.features} tier=${cfg.clothingTier}`, cls: 'out' },
+          { text: `[deploy] identity   ${cfg.archetype} · ${cfg.district} · voice ${cfg.voice}`, cls: 'out' },
+          { text: `[deploy] bridge     ${NativeBridge.mode} transport`, cls: NativeBridge.isNative ? 'ok' : 'dim' },
+          { text: '[deploy] emitters   armed · 4 nodes', cls: 'out' },
+        ],
+        170
+      );
+      const sent = NativeBridge.postMessage('profile.deploy', {
+        id: profile.id,
+        slug: profile.slug,
+        name: profile.name,
+        config: cfg,
+      });
+      const live = await State.markDeployed(profile.id);
+      if (sent.simulated) {
+        ctx.out('[deploy] note       desktop simulation — envelope logged to console', 'warn');
+      }
+      ctx.out(`[deploy] PROFILE LIVE → ${live ? live.name : profile.name}`, 'ok');
+      ctx.toast(`${profile.name} deployed`, 'ok');
+      ctx.refresh();
+    },
+  },
+  {
+    name: 'export',
+    args: '<handle> [all]',
+    group: 'profiles',
+    desc: 'Print a record (or the whole vault) as JSON.',
+    hints: profileHints,
+    run(ctx, argv) {
+      const target = argv.join(' ').trim();
+      if (target.toLowerCase() === 'all' || !target) {
+        ctx.out('VAULT EXPORT', 'accent');
+        ctx.out(State.exportAllProfiles(), 'out');
+        return;
+      }
+      const profile = State.findProfile(target);
+      if (!profile) {
+        ctx.out(`no record matches "${target}"`, 'err');
+        return;
+      }
+      ctx.out(`EXPORT ${profile.slug}`, 'accent');
+      ctx.out(State.exportProfile(profile.id), 'out');
+      ctx.out('copy the block above into the Vault import field to restore it.', 'dim');
+    },
+  },
+  {
+    name: 'purge',
+    args: '<handle>',
+    group: 'profiles',
+    desc: 'Delete one record permanently.',
+    hints: profileHints,
+    run: async (ctx, argv) => {
+      if (!argv.length) {
+        ctx.out('usage: purge <handle>', 'err');
+        return;
+      }
+      const profile = State.findProfile(argv.join(' '));
+      if (!profile) {
+        ctx.out(`no record matches "${argv.join(' ')}"`, 'err');
+        return;
+      }
+      const ok = await ctx.confirm(`Purge ${profile.name} (${profile.slug})? This cannot be undone.`);
+      if (!ok) {
+        ctx.out('purge cancelled', 'dim');
+        return;
+      }
+      await State.deleteProfile(profile.id);
+      ctx.out(`purged ${profile.slug}`, 'ok');
+      ctx.toast(`${profile.name} purged`, 'warn');
+      ctx.refresh();
+    },
+  },
+  {
+    name: 'seed',
+    args: '',
+    group: 'profiles',
+    desc: 'Restore the four demo operators of the mock framework.',
+    run: async (ctx) => {
+      const existing = new Set(State.listProfiles().map((p) => p.name.toLowerCase()));
+      let added = 0;
+      for (const seed of State.seedProfiles()) {
+        if (existing.has(seed.name.toLowerCase())) continue;
+        await State.saveProfile(seed);
+        added += 1;
+      }
+      ctx.out(added ? `restored ${added} demo operator(s)` : 'demo operators already present', added ? 'ok' : 'dim');
+      ctx.refresh();
+    },
+  },
+  {
+    name: 'reset',
+    args: '',
+    group: 'profiles',
+    desc: 'Wipe every record from the local store.',
+    run: async (ctx) => {
+      const ok = await ctx.confirm('Purge the ENTIRE vault? Every local profile is deleted.');
+      if (!ok) {
+        ctx.out('reset cancelled', 'dim');
+        return;
+      }
+      await State.clearProfiles();
+      ctx.out('vault purged — store is empty', 'ok');
+      ctx.toast('Vault purged', 'warn');
+      ctx.refresh();
+    },
+  },
+
+  /* ── presentation ─────────────────────────────────────────────────────── */
+  {
+    name: 'theme',
+    args: '[violet|ember|circuit|void|bone]',
+    group: 'presentation',
+    desc: 'Switch the workspace variant (violet is the boot default).',
+    hints: () => State.THEMES.map((t) => ({ value: t, label: t, desc: t === 'violet' ? 'boot default' : 'alternate variant' })),
+    run: async (ctx, argv) => {
+      if (!argv.length) {
+        const current = State.getTheme();
+        ctx.out(`current theme: ${current}`, 'accent');
+        State.THEMES.forEach((theme) =>
+          ctx.out(`  ${theme === current ? '*' : ' '} ${theme}${theme === 'violet' ? '  (boot default)' : ''}`, theme === current ? 'accent' : 'out')
+        );
+        return;
+      }
+      const next = String(argv[0]).toLowerCase();
+      if (!State.THEMES.includes(next)) {
+        ctx.out(`unknown theme "${next}" — options: ${State.THEMES.join(', ')}`, 'err');
+        return;
+      }
+      await ctx.setTheme(next);
+      ctx.out(`theme → ${next}`, 'ok');
+    },
+  },
+
+  /* ── navigation ───────────────────────────────────────────────────────── */
+  {
+    name: 'terminal',
+    args: '',
+    group: 'navigate',
+    desc: 'Jump to the shell workspace.',
+    run(ctx) {
+      ctx.navigate('terminal');
+    },
+  },
+  {
+    name: 'builder',
+    args: '',
+    group: 'navigate',
+    desc: 'Jump to the character builder.',
+    run(ctx) {
+      ctx.navigate('builder');
+    },
+  },
+  {
+    name: 'gallery',
+    args: '',
+    group: 'navigate',
+    desc: 'Jump to the showcase hub.',
+    run(ctx) {
+      ctx.navigate('gallery');
+    },
+  },
+  {
+    name: 'vault',
+    args: '',
+    group: 'navigate',
+    desc: 'Jump to the vault ledger.',
+    run(ctx) {
+      ctx.navigate('vault');
+    },
+  },
+
+  /* ── ai + bridge ──────────────────────────────────────────────────────── */
+  {
+    name: 'ai',
+    args: '<utterance>',
+    group: 'ai',
+    desc: 'Run the offline intent classifier on a phrase.',
+    run(ctx, argv) {
+      const phrase = argv.join(' ').trim();
+      if (!phrase) {
+        const stats = Predictor.stats();
+        ctx.out('LOCAL PREDICTOR', 'accent');
+        ctx.out(`  commands indexed  ${stats.commands}`, 'out');
+        ctx.out(`  dynamic phrases   ${stats.phrases}`, 'out');
+        ctx.out(`  history entries   ${stats.history}`, 'out');
+        ctx.out(`  learned tokens    ${stats.tokens}`, 'out');
+        ctx.out('usage: ai <phrase>', 'dim');
+        return;
+      }
+      const intent = analyseIntent(phrase);
+      const result = Predictor.complete(phrase);
+      ctx.out(`INTENT ${intent.title}  (${Math.round(intent.confidence * 100)}%)`, 'accent');
+      ctx.out(`  ${intent.guidance}`, 'out');
+      if (result.suggestions.length) {
+        ctx.out('  ranked completions:', 'dim');
+        result.suggestions.forEach((sug) =>
+          ctx.out(`    ${pad(sug.insert, 22)} ${String(sug.score).padStart(4)}  ${sug.desc}`, 'out')
+        );
+      }
+      if (result.inline) ctx.out(`  inline tail: "${result.inline}"`, 'dim');
+    },
+  },
+  {
+    name: 'bridge',
+    args: '[status|ping|log]',
+    group: 'ai',
+    desc: 'Inspect or probe the native WebView adapter.',
+    hints: () => [
+      { value: 'status', label: 'status', desc: 'transport + handler counts' },
+      { value: 'ping', label: 'ping', desc: 'fire a probe envelope' },
+      { value: 'log', label: 'log', desc: 'outbound envelope transcript' },
+    ],
+    run(ctx, argv) {
+      const sub = String(argv[0] || 'status').toLowerCase();
+      if (sub === 'ping') {
+        const res = NativeBridge.postMessage('bridge.ping', { at: Date.now(), source: 'shell' });
+        ctx.out(
+          res.transport === 'native' ? 'pong requested from native host' : 'desktop mode — envelope logged to console',
+          res.transport === 'native' ? 'ok' : 'warn'
+        );
+        return;
+      }
+      if (sub === 'log') {
+        const log = NativeBridge.log();
+        if (!log.length) {
+          ctx.out('no envelopes sent yet', 'dim');
+          return;
+        }
+        log.slice(-12).forEach((envelope) =>
+          ctx.out(`  ${envelope.issuedAt.slice(11, 19)}  ${pad(envelope.command, 22)} ${JSON.stringify(envelope.payload).slice(0, 60)}`, 'out')
+        );
+        return;
+      }
+      const status = NativeBridge.status();
+      ctx.out('NATIVE BRIDGE', 'accent');
+      ctx.out(`  transport        ${status.mode}`, status.mode === 'native' ? 'ok' : 'warn');
+      ctx.out(`  AndroidBridge    ${status.hasAndroidBridge ? 'injected' : 'absent'}`, 'out');
+      ctx.out(`  outbound queued  ${status.outbound}`, 'dim');
+      ctx.out(`  inbound handlers ${status.inboundHandlers}`, 'dim');
+      ctx.out(`  channel          ${status.channel}`, 'dim');
+      if (!status.hasAndroidBridge) {
+        ctx.out('  desktop mode: calls are console.log only, never thrown.', 'dim');
+      }
+    },
+  },
+
+  /* ── kernel surface ───────────────────────────────────────────────────── */
+  {
+    name: 'exec',
+    args: '<command…>',
+    group: 'kernel',
+    desc: 'Dispatch a raw line to the privileged native shell.',
+    hints: () => [
+      { value: 'id', label: 'id', desc: 'uid / gid / selinux context' },
+      { value: 'getenforce', label: 'getenforce', desc: 'SELinux enforcement mode' },
+      { value: 'uname -a', label: 'uname -a', desc: 'kernel release' },
+      { value: 'ls /sys/class/backlight', label: 'ls /sys/class/backlight', desc: 'locate the panel node' },
+    ],
+    run(ctx, argv, raw) {
+      const line = String(raw || '').replace(/^\s*exec\s+/i, '').trim();
+      if (!line) {
+        ctx.out('usage: exec <command…>', 'err');
+        ctx.out('  e.g. exec id  ·  exec getenforce  ·  exec cat /proc/version', 'dim');
+        return;
+      }
+
+      const transport = ctx.transport;
+      const result = transport.exec(line);
+
+      if (!result.simulated) {
+        ctx.out(`[exec] dispatched → session ${transport.sessionId || 'default'}`, 'ok');
+        ctx.out(`  ${line}`, 'out');
+        ctx.out('  output streams back on the PTY channel.', 'dim');
+        return;
+      }
+
+      // No host. Say so plainly — a shell that pretends to run things is worse
+      // than one that refuses.
+      ctx.out('sovereign: no native transport — the line was NOT executed.', 'warn');
+      ctx.out(`  envelope queued  shell.exec ${JSON.stringify(line)}`, 'dim');
+      ctx.out(`  transport        ${transport.mode}`, 'dim');
+      ctx.out('  a browser sandbox cannot fork() or open /dev/ptmx.', 'dim');
+      ctx.out('  wire android/PtyShell.kt in MainActivity to run it for real.', 'dim');
+      if (!transport.isOpen) {
+        ctx.out('  hint             run `pty open` first; the session carries the fd.', 'dim');
+      }
+    },
+  },
+  {
+    name: 'pty',
+    args: '[open|close|status|write <text>|resize <cols> <rows>]',
+    group: 'kernel',
+    desc: 'Manage the pseudo-terminal session (posix_openpt → fork → execve).',
+    hints: () => [
+      { value: 'open', label: 'open', desc: 'allocate /dev/ptmx and exec /system/bin/sh' },
+      { value: 'status', label: 'status', desc: 'session, size, privilege, octet counters' },
+      { value: 'close', label: 'close', desc: 'tear the session down' },
+      { value: 'resize', label: 'resize', desc: 'inform the slave of a new window size' },
+      { value: 'write', label: 'write', desc: 'push raw keystrokes to the master fd' },
+    ],
+    run(ctx, argv) {
+      const transport = ctx.transport;
+      const sub = String(argv[0] || 'status').toLowerCase();
+
+      if (sub === 'open') {
+        const result = transport.open({ cols: 80, rows: 24 });
+        if (result.alreadyOpen) {
+          ctx.out(`session already open → ${result.sessionId || 'unnamed'}`, 'warn');
+          return;
+        }
+        ctx.out(`[pty] ${result.cols}×${result.rows} requested from the host`, 'ok');
+        ctx.out(`  session   ${result.sessionId || 'pending host ack'}`, 'dim');
+        ctx.out(`  transport ${result.transport}`, 'dim');
+        if (result.simulated) {
+          ctx.out('  simulated — no fd was allocated; the shell frame is modelled only', 'warn');
+          ctx.out('  on device: posix_openpt(/dev/ptmx) → fork() → execve(/system/bin/sh)', 'dim');
+        }
+        ctx.refresh();
+        return;
+      }
+
+      if (sub === 'close') {
+        const result = transport.close();
+        if (!result.ok) {
+          ctx.out(result.error, 'warn');
+          return;
+        }
+        ctx.out(`[pty] session ${result.sessionId || 'local'} closed`, 'ok');
+        ctx.out('  the master fd is released; child processes are reaped', 'dim');
+        ctx.refresh();
+        return;
+      }
+
+      if (sub === 'write') {
+        const text = argv.slice(1).join(' ');
+        const result = transport.write(text);
+        if (!result.ok) {
+          ctx.out(result.error, 'err');
+          return;
+        }
+        ctx.out(`[pty] ${result.bytes} byte(s) written${result.simulated ? ' · simulated' : ''}`, result.simulated ? 'warn' : 'ok');
+        return;
+      }
+
+      if (sub === 'resize') {
+        const cols = Number.parseInt(argv[1], 10);
+        const rows = Number.parseInt(argv[2], 10);
+        if (!Number.isFinite(cols) || !Number.isFinite(rows)) {
+          ctx.out('usage: pty resize <cols> <rows>', 'err');
+          return;
+        }
+        const result = transport.resize(cols, rows);
+        if (!result.ok) {
+          ctx.out(result.error, 'warn');
+          return;
+        }
+        ctx.out(`[pty] window → ${result.cols}×${result.rows}`, 'ok');
+        return;
+      }
+
+      const status = transport.status();
+      ctx.out('PSEUDO-TERMINAL', 'accent');
+      ctx.out(`  exec mode      ${status.mode}`, status.mode === 'simulated' ? 'warn' : 'ok');
+      ctx.out(`  session state  ${status.state}`, 'out');
+      ctx.out(`  session id     ${status.sessionId || '—'}`, 'dim');
+      ctx.out(`  window size    ${status.cols || 0}×${status.rows || 0}`, status.cols ? 'out' : 'dim');
+      ctx.out(`  privilege      ${status.privilege ? 'root granted' : 'unprivileged'}`, status.privilege ? 'ok' : 'dim');
+      ctx.out(`  stream         ↓${status.bytesIn} B  ↑${status.bytesOut} B`, 'dim');
+      if (status.lastError) ctx.out(`  last refusal   ${status.lastError}`, 'warn');
+      ctx.out('  lifecycle      posix_openpt → fork → execve → write(0,1,2)', 'dim');
+    },
+  },
+  {
+    name: 'hw',
+    args: '[list|read <node>|write <node> <value>|profiles|profile <id>|guard <path>]',
+    group: 'kernel',
+    desc: 'Address /sys and /proc nodes through the guarded hardware map.',
+    hints: () => {
+      const nodes = Hardware.listNodeKeys().map((key) => ({
+        value: key,
+        label: key,
+        desc: 'hardware node',
+      }));
+      return nodes.concat([
+        { value: 'list', label: 'list', desc: 'every node in the active map' },
+        { value: 'profiles', label: 'profiles', desc: 'device maps available' },
+        { value: 'guard', label: 'guard', desc: 'validate a path against the allowlist' },
+      ]);
+    },
+    run(ctx, argv) {
+      const sub = String(argv[0] || 'list').toLowerCase();
+      const profile = Hardware.getActiveProfile();
+
+      if (sub === 'profiles') {
+        ctx.out('DEVICE MAPS', 'accent');
+        Hardware.listProfiles().forEach((row) => {
+          ctx.out(`  ${row.active ? '*' : ' '} ${pad(row.id, 10)} ${pad(row.soc, 34)} ${row.nodes} nodes`, row.active ? 'accent' : 'out');
+        });
+        ctx.out('', 'dim');
+        ctx.out('  Android\'s HAL makes one command work everywhere. The kernel does not.', 'dim');
+        ctx.out('  Select the map that matches the target chipset before writing.', 'dim');
+        return;
+      }
+
+      if (sub === 'profile') {
+        const target = argv[1];
+        if (!target) {
+          ctx.out(`active map: ${profile.id} — ${profile.label}`, 'accent');
+          ctx.out(`  select with: hw profile <${Hardware.listProfiles().map((p) => p.id).join('|')}>`, 'dim');
+          return;
+        }
+        const result = Hardware.setActiveProfile(target);
+        if (!result.ok) {
+          ctx.out(result.error, 'err');
+          return;
+        }
+        ctx.out(`device map → ${result.id} (${result.label})`, 'ok');
+        Hardware.listNodes().forEach((node) => ctx.out(`  ${pad(node.key, 16)} ${node.path}`, 'dim'));
+        ctx.refresh();
+        return;
+      }
+
+      if (sub === 'read') {
+        const key = argv[1];
+        if (!key) {
+          ctx.out('usage: hw read <node>', 'err');
+          ctx.out(`  nodes: ${Hardware.listNodeKeys().join(', ')}`, 'dim');
+          return;
+        }
+        const result = Hardware.readNode(key);
+        if (!result.ok) {
+          ctx.out(result.error, 'err');
+          return;
+        }
+        ctx.out(`${result.key} → ${result.value === null ? '(awaiting host)' : result.value}`, 'accent');
+        ctx.out(`  path  ${result.path}`, 'out');
+        ctx.out(`  mode  ${result.mode}`, 'dim');
+        if (result.note) ctx.out(`  note  ${result.note}`, result.simulated ? 'warn' : 'dim');
+        return;
+      }
+
+      if (sub === 'write') {
+        const key = argv[1];
+        const value = argv.slice(2).join(' ');
+        if (!key || !value) {
+          ctx.out('usage: hw write <node> <value>', 'err');
+          ctx.out('  e.g. hw write backlight 128  ·  hw write torch 1', 'dim');
+          return;
+        }
+        const result = Hardware.writeNode(key, value);
+        if (!result.ok) {
+          ctx.out(result.error, 'err');
+          return;
+        }
+        ctx.out(`${result.key} ← ${result.value}`, result.simulated ? 'warn' : 'ok');
+        ctx.out(`  path  ${result.path}`, 'out');
+        ctx.out(`  note  ${result.note}`, result.simulated ? 'warn' : 'dim');
+        if (result.clampedFrom) ctx.out(`  clamped from ${result.clampedFrom} to the declared range`, 'dim');
+        return;
+      }
+
+      if (sub === 'guard') {
+        const target = argv.slice(1).join(' ');
+        if (!target) {
+          const guard = Hardware.describeGuard();
+          ctx.out('PATH GUARD', 'accent');
+          guard.roots.forEach((root) => ctx.out(`  allow  ${root}`, 'ok'));
+          guard.rules.forEach((rule) => ctx.out(`  deny   ${rule}`, 'dim'));
+          ctx.out(`  write  ${guard.writeRequires}`, 'warn');
+          return;
+        }
+        const verdict = Hardware.guardPath(target);
+        ctx.out(`${verdict.ok ? 'allow' : 'deny'}  ${target}`, verdict.ok ? 'ok' : 'err');
+        if (!verdict.ok) ctx.out(`  reason ${verdict.reason}`, 'dim');
+        return;
+      }
+
+      ctx.out(`HARDWARE MAP · ${profile.id} — ${profile.label}`, 'accent');
+      ctx.out(`  ${profile.soc} · ${Object.keys(profile.nodes).length} nodes`, 'dim');
+      ctx.out('', 'dim');
+      Hardware.listNodes().forEach((node) => {
+        ctx.out(`  ${pad(node.key, 16)} ${pad(node.mode, 3)} ${pad(node.unit || '—', 10)} ${node.path}`, 'out');
+      });
+      ctx.out('', 'dim');
+      ctx.out('  hw read <node> · hw write <node> <value> · hw profiles', 'dim');
+    },
+  },
+  {
+    name: 'sys',
+    args: '',
+    group: 'kernel',
+    desc: 'Show the kernel-facing surfaces, guard rules and a battery snapshot.',
+    run(ctx) {
+      const transport = ctx.transport.status();
+      const snap = Hardware.snapshot();
+      const guard = Hardware.describeGuard();
+
+      ctx.out('KERNEL SURFACE', 'accent');
+      ctx.out(`  exec mode      ${transport.mode}`, transport.mode === 'simulated' ? 'warn' : 'ok');
+      ctx.out(`  pty session    ${transport.state}`, 'out');
+      ctx.out(`  device map     ${snap.profile.id} · ${snap.profile.soc}`, 'out');
+      ctx.out(`  nodes          ${snap.nodes} (${snap.writable} writable)`, 'dim');
+      ctx.out(`  surfaces       ${snap.surfaces.join('  ')}`, 'dim');
+      ctx.out(`  escalation     ${guard.writeRequires}`, 'dim');
+      ctx.out('', 'dim');
+      if (snap.battery.length) {
+        ctx.out('  battery', 'out');
+        snap.battery.forEach((row) => ctx.out(`    ${pad(row.key, 16)} ${row.value} ${row.unit}`, 'out'));
+      }
+      ctx.out('', 'dim');
+      ctx.out('  Bypassing the Android framework means no HAL: every path above is', 'dim');
+      ctx.out('  chipset-specific. Confirm it with `hw guard` and `hw read` first.', 'dim');
+    },
+  },
+  {
+    name: 'root',
+    args: '[probe]',
+    group: 'kernel',
+    desc: 'Probe the host for superuser access before any /sys write.',
+    run: async (ctx) => {
+      const transport = ctx.transport;
+      ctx.out('privilege probe → root.probe', 'out');
+      const result = await transport.probeRoot();
+      if (result.granted) {
+        ctx.out('  granted — writes may reach /sys (SELinux must allow the node)', 'ok');
+        ctx.out('  a permissive domain or a targeted policy is still required', 'dim');
+      } else {
+        ctx.out(`  refused — ${result.reason || 'no superuser manager answered'}`, 'warn');
+        ctx.out('  reads of /proc and most /sys nodes still work unprivileged', 'dim');
+        ctx.out('  writes will be rejected by the kernel with EACCES', 'dim');
+      }
+      ctx.out(`  mode now ${result.mode}`, 'dim');
+      ctx.refresh();
+    },
+  },
+];
+
+/* ── lookups used by app.js ─────────────────────────────────────────────── */
+
+export function findCommand(name) {
+  const needle = String(name || '').toLowerCase();
+  return COMMANDS.find((cmd) => cmd.name === needle);
+}
+
+/**
+ * Execute a raw input line against the registry.
+ * @param {string} line
+ * @param {Object} ctx app-provided execution context
+ * @returns {Promise<{ok:boolean, command?:string, error?:string}>}
+ */
+export async function execute(line, ctx) {
+  const raw = String(line || '').trim();
+  if (!raw) return { ok: true };
+  const argv = parseArgs(raw);
+  const name = String(argv[0] || '').toLowerCase();
+  const cmd = findCommand(name);
+  if (!cmd) {
+    ctx.out(`sovereign: command not found: ${name}`, 'err');
+    ctx.out('type `help` for the registry, or press Tab to accept a prediction.', 'dim');
+    return { ok: false, command: name, error: 'not-found' };
+  }
+  try {
+    await cmd.run(ctx, argv.slice(1), raw);
+    return { ok: true, command: name };
+  } catch (err) {
+    console.error('[shell] command failed', name, err);
+    ctx.out(`sovereign: ${name} failed — ${err && err.message ? err.message : String(err)}`, 'err');
+    return { ok: false, command: name, error: String(err) };
+  }
+}
+
+/** Compact one-line matrix, re-exported for the shell's `ls`. */
+export { matrixSummary };

@@ -26,6 +26,7 @@ GitHub Pages serves static files only. It cannot run the Node API, Docker, or pe
 ├── docs/                          # architecture, deployment, status, roadmap
 ├── scripts/                       # bridge generator and Pages build/check tools
 ├── tests/                         # fake-engine, Docker protocol, portal, bridge tests
+├── sovereign-site/                 # static Sovereign Terminals bundle source
 └── .github/workflows/             # Pages deploy + API image workflows
 ```
 
@@ -66,7 +67,9 @@ See [`sandbox/README.md`](sandbox/README.md), [`docs/DEPLOYMENT.md`](docs/DEPLOY
 
 ## GitHub Pages and API image
 
-The Pages workflow validates and builds an explicit static allowlist, then deploys `dist/` on pushes to `main`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**. The API image workflow can publish a container image to GHCR, but does not deploy or start the API service.
+The Pages workflow validates and builds the portal, COPS microsite, and the Sovereign Terminals static bundle, then deploys `dist/` on pushes to `main`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**. The API image workflow can publish a container image to GHCR, but does not deploy or start the API service.
+
+The public Sovereign Terminals site is served at [`/sovereign-terminals/`](https://onegayunicorn.github.io/Pages-live/sovereign-terminals/). Its source remains maintained in the private [`sovereign-terminals`](https://github.com/onegayunicorn/sovereign-terminals) repository; this repository contains the static Pages publication bundle only.
 
 The portal's Hosting tab can publish its self-contained page to another Pages repository. The checked-in verifier and bridge image form a hash-checked bundle; a matching SHA-256 confirms byte integrity, **not authorship or identity**. The image/claim is unsigned. The offline Bridge builder sets `chain` to `unavailable`; the browser Bridge tool's optional audit reference is user-supplied and is not verified against the API.
 

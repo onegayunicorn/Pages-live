@@ -1,0 +1,1550 @@
+/**
+ * SOVEREIGN — js/app.js
+ * ---------------------------------------------------------------------------
+ * The application controller: boot sequence, client-side router, terminal
+ * shell, offline predictive assistant panel, character builder, gallery and
+ * vault ledger.
+ *
+ * Design rules this file obeys:
+ *   · No framework, no build step, no network. ES modules only.
+ *   · The router hot-swaps four <section class="view"> nodes that already
+ *     exist in index.html — no markup is generated for the shell itself.
+ *   · Every command runs against the `shellContext` object below, which is the
+ *     contract documented in js/commands.js. Commands never touch the DOM.
+ *   · All persistence goes through js/state.js, so a save in the Builder
+ *     repaints the Gallery and Vault immediately (see State.subscribe).
+ *   · Violet is forced as the boot theme before the store is hydrated, and
+ *     re-applied from preferences afterwards.
+ */
+
+import * as State from './state.js';
+import { COMMANDS, execute } from './commands.js';
+import { NativeBridge, Predictor, ShellTransport, analyseIntent } from './bridge.js';
+import * as Hardware from './hardware.js';
+import {
+  ARCHETYPES,
+  CLOTHING_TIERS,
+  DISTRICTS,
+  FEATURE_BANK,
+  HAIR_STYLES,
+  HEAD_BLENDS,
+  SKIN_TONES,
+  VOICES,
+  renderAvatar,
+  matrixSummary,
+} from './avatar.js';
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. CONFIGURATION
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** The four mandatory views, in tab order. */
+const VIEWS = ['terminal', 'builder', 'gallery', 'vault'];
+
+/** Hard cap on terminal scrollback nodes so long sessions never bloat memory. */
+const MAX_SCROLLBACK = 400;
+
+/** Rows rendered inside the local-AI prediction panel. */
+const AI_ROWS = 4;
+
+/** Quick-insert chips under the AI panel. `|` marks the caret stop. */
+const QUICK_INSERTS = [
+  'help',
+  'ls profiles',
+  'status',
+  'deploy |',
+  'edit |',
+  'theme violet',
+  'bridge ping',
+  'hw list',
+  'pty open',
+  'root probe',
+  'seed',
+];
+
+/** Slider wiring: input id -> output id + the bank used for the readout. */
+const SLIDER_FIELDS = [
+  { key: 'headBlend', input: 'cfgHeadBlend', output: 'outHeadBlend' },
+  { key: 'blendMix', input: 'cfgBlendMix', output: 'outBlendMix' },
+  { key: 'hairOverlay', input: 'cfgHairOverlay', output: 'outHairOverlay' },
+  { key: 'skin', input: 'cfgSkin', output: 'outSkin' },
+  { key: 'features', input: 'cfgFeatures', output: 'outFeatures' },
+  { key: 'clothingTier', input: 'cfgClothingTier', output: 'outClothing' },
+];
+
+/**
+ * Human labels for the live readouts. The banks come straight from
+ * js/avatar.js, so retuning a part sheet automatically retunes the Builder UI.
+ */
+const SLIDER_LABELS = {
+  headBlend: (value) => `blend ${pad2(value)} · ${bankAt(HEAD_BLENDS, value)}`,
+  blendMix: (value) => `${value}% toward parent B`,
+  hairOverlay: (value) => `overlay ${pad2(value)} · ${bankAt(HAIR_STYLES, value)}`,
+  skin: (value) => `ramp ${pad2(value)} · ${bankAt(SKIN_TONES, value)}`,
+  features: (value) => `variant ${pad2(value)} · ${bankAt(FEATURE_BANK, value)}`,
+  clothingTier: (value) => `tier ${pad2(value)} · ${bankAt(CLOTHING_TIERS, value)}`,
+};
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. MODULE STATE
+   ═════════════════════════════════════════════════════════════════════════ */
+
+const app = {
+  /** Boot timestamp — the shell's `status` command prints uptime from this. */
+  bootTime: Date.now(),
+  /** Active route id. */
+  view: 'terminal',
+  /** Builder draft (mirrors the form, persisted to prefs on change). */
+  draft: State.clone(State.DEFAULT_CONFIG),
+  /** Id of the record currently loaded into the Builder, or null. */
+  loadedId: null,
+  /** Latest ranked completions from the offline Predictor. */
+  suggestions: [],
+  /** Index of the highlighted suggestion. */
+  hotIndex: 0,
+  /** History navigation cursor (-1 = editing fresh input). */
+  historyCursor: -1,
+  /** True while an async command is draining, so submits cannot interleave. */
+  busy: false,
+  /** True once the DOM + store are ready. */
+  ready: false,
+};
+
+/** Cached element handles; filled once by cacheDom(). */
+const dom = {};
+
+/** Debounce handle for mirroring the draft into prefs. */
+let draftTimer = 0;
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. SMALL UTILITIES
+   ═════════════════════════════════════════════════════════════════════════ */
+
+const $ = (id) => document.getElementById(id);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Escape HTML text destined for innerHTML templates. */
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Short human timestamp: "2026-11-10 00:14". */
+function stamp(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}`;
+}
+
+/** Relative age: "12m ago", "3h ago", "5d ago". */
+function ago(iso) {
+  const then = Date.parse(iso || '');
+  if (!Number.isFinite(then)) return 'unknown';
+  const mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
+/** Wrap-around read from a part bank (strings or {name} descriptors). */
+function bankAt(list, index) {
+  if (!Array.isArray(list) || !list.length) return '—';
+  const item = list[((index % list.length) + list.length) % list.length];
+  if (item && typeof item === 'object') return String(item.name || '—');
+  return String(item);
+}
+
+/** Cache every element the controller touches; fail loudly on a broken shell. */
+function cacheDom() {
+  const ids = [
+    'appShell', 'viewTabs', 'themeChip', 'bridgeChip', 'execChip',
+    'termLog', 'termForm', 'termInput', 'termGhost', 'ghostTyped', 'ghostTail',
+    'suggestPop', 'termClear', 'termMeta',
+    'aiMeta', 'aiIntentTitle', 'aiConfidence', 'aiGuidance', 'aiList', 'aiStats', 'aiChips',
+    'builderMeta', 'builderReset', 'builderAvatar', 'configMatrix',
+    'cfgName', 'cfgArchetype', 'cfgDistrict', 'cfgVoice',
+    'saveProfile', 'saveAndDeploy',
+    'galleryGrid', 'galleryEmpty', 'gallerySub', 'galleryNew',
+    'vaultBody', 'vaultEmpty', 'vaultSub', 'exportAll', 'purgeAll',
+    'importText', 'importRun', 'importClear',
+    'statusStore', 'statusProfiles', 'statusActive',
+    'toastHost', 'modalScrim', 'modalTitle', 'modalBody',
+    'modalCancel', 'modalAccept',
+  ];
+  ids.forEach((id) => {
+    dom[id] = $(id);
+  });
+
+  SLIDER_FIELDS.forEach((field) => {
+    dom[field.input] = $(field.input);
+    dom[field.output] = $(field.output);
+  });
+
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. THEME
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Paint a theme onto <html data-theme>. Violet is the absolute fallback, so an
+ * unknown or missing preference can never leave the app unstyled.
+ * @param {string} name
+ * @returns {string} the theme actually applied
+ */
+function applyTheme(name) {
+  const next = State.THEMES.indexOf(name) >= 0 ? name : State.DEFAULT_THEME;
+  document.documentElement.setAttribute('data-theme', next);
+  if (dom.themeChip) dom.themeChip.textContent = next;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--void').trim();
+    if (bg) meta.setAttribute('content', bg);
+  }
+  return next;
+}
+
+/** Persist + apply, and tell the native host about the change. */
+async function setTheme(name) {
+  const next = await State.setTheme(name);
+  applyTheme(next);
+  NativeBridge.postMessage('theme.set', { theme: next });
+  return next;
+}
+
+/** Cycle the themes from the top-rail chip. */
+function cycleTheme() {
+  const order = State.THEMES;
+  const current = document.documentElement.getAttribute('data-theme') || State.DEFAULT_THEME;
+  const index = Math.max(0, order.indexOf(current));
+  const next = order[(index + 1) % order.length];
+  setTheme(next).then((applied) => toast(`theme → ${applied}`, 'ok'));
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. ROUTER
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Hot-swap views in client-side memory.
+ * @param {string} view
+ * @param {{focus?:boolean, silent?:boolean}} [opts]
+ */
+function navigate(view, opts = {}) {
+  const target = VIEWS.indexOf(view) >= 0 ? view : 'terminal';
+  app.view = target;
+
+  VIEWS.forEach((name) => {
+    const section = $(`view-${name}`);
+    const tab = $(`tab-${name}`);
+    const active = name === target;
+    if (section) section.classList.toggle('is-active', active);
+    if (tab) {
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+    }
+  });
+
+  try {
+    if (window.location.hash !== `#${target}`) {
+      window.history.replaceState(null, '', `#${target}`);
+    }
+  } catch (err) {
+    /* file:// containers can refuse history writes — the view still swapped */
+  }
+
+  if (target === 'gallery') renderGallery();
+  if (target === 'vault') renderVault();
+  if (target === 'builder') paintBuilder();
+  if (target === 'terminal') {
+    scrollLog();
+    if (opts.focus) focusInput();
+  }
+
+  State.setPref('lastView', target);
+  if (!opts.silent) NativeBridge.postMessage('view.open', { view: target });
+}
+
+/** Read the initial route from the URL hash, defaulting to the terminal. */
+function routeFromHash() {
+  const raw = String(window.location.hash || '').replace(/^#\/?/, '').toLowerCase();
+  return VIEWS.indexOf(raw) >= 0 ? raw : 'terminal';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. TERMINAL SHELL
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Append one logical line (multi-line strings become several nodes). */
+function out(text, cls = '') {
+  if (!dom.termLog) return;
+  const raw = String(text == null ? '' : text);
+  const rows = raw.split('\n');
+  const frag = document.createDocumentFragment();
+  rows.forEach((row) => {
+    const line = document.createElement('div');
+    line.className = cls ? `line line--${cls}` : 'line';
+    line.textContent = row;
+    frag.appendChild(line);
+  });
+  dom.termLog.appendChild(frag);
+  while (dom.termLog.childElementCount > MAX_SCROLLBACK) {
+    dom.termLog.removeChild(dom.termLog.firstElementChild);
+  }
+  scrollLog();
+}
+
+/** Sequential typewriter output used by the deploy sequence. */
+async function stream(items, ms = 160) {
+  const rows = Array.isArray(items) ? items : [];
+  for (const row of rows) {
+    out(row && typeof row === 'object' ? row.text : row, (row && row.cls) || 'out');
+    await sleep(ms);
+  }
+}
+
+function scrollLog() {
+  if (!dom.termLog) return;
+  dom.termLog.scrollTop = dom.termLog.scrollHeight;
+}
+
+function clearLog() {
+  if (dom.termLog) dom.termLog.textContent = '';
+}
+
+function focusInput() {
+  if (!dom.termInput) return;
+  try {
+    dom.termInput.focus({ preventScroll: true });
+  } catch (err) {
+    dom.termInput.focus();
+  }
+}
+
+/** Toast stack in the bottom-right corner. */
+function toast(message, kind = 'ok') {
+  if (!dom.toastHost) return;
+  const node = document.createElement('div');
+  node.className = `toast toast--${kind}`;
+  node.textContent = String(message == null ? '' : message);
+  dom.toastHost.appendChild(node);
+  setTimeout(() => {
+    node.classList.add('is-out');
+    setTimeout(() => node.remove(), 220);
+  }, 2400);
+}
+
+/* ── confirm modal ──────────────────────────────────────────────────────── */
+
+let modalResolver = null;
+
+/**
+ * Promise-based confirmation dialog used by destructive shell commands and the
+ * Vault's purge actions.
+ * @param {string} message
+ * @param {{title?:string, accept?:string}} [opts]
+ * @returns {Promise<boolean>}
+ */
+function askConfirm(message, opts = {}) {
+  if (!dom.modalScrim) return Promise.resolve(false);
+  if (modalResolver) {
+    // Re-entrancy guard: resolve the previous dialog as cancelled.
+    const previous = modalResolver;
+    modalResolver = null;
+    previous(false);
+  }
+  if (dom.modalTitle) dom.modalTitle.textContent = opts.title || 'Confirm operation';
+  if (dom.modalBody) dom.modalBody.textContent = String(message || '');
+  if (dom.modalAccept) dom.modalAccept.textContent = opts.accept || 'Confirm';
+  dom.modalScrim.hidden = false;
+  const focusTarget = dom.modalCancel || dom.modalAccept;
+  if (focusTarget) {
+    try {
+      focusTarget.focus({ preventScroll: true });
+    } catch (err) {
+      /* focus is best-effort */
+    }
+  }
+  return new Promise((resolve) => {
+    modalResolver = resolve;
+  });
+}
+
+function closeModal(result) {
+  if (dom.modalScrim) dom.modalScrim.hidden = true;
+  const resolve = modalResolver;
+  modalResolver = null;
+  if (resolve) resolve(Boolean(result));
+}
+
+/* ── predictive assistance ──────────────────────────────────────────────── */
+
+/** Rebuild the Predictor index from the live command registry + local store. */
+function warmPredictor() {
+  Predictor.setCommands(COMMANDS);
+
+  const dynamic = [];
+  State.listProfiles().forEach((profile) => {
+    dynamic.push(profile.slug);
+    dynamic.push(profile.name);
+    dynamic.push(profile.config.district);
+    dynamic.push(profile.config.archetype);
+  });
+  State.THEMES.forEach((theme) => dynamic.push(theme));
+  // Kernel vocabulary: node names, device maps and the sysfs paths themselves,
+  // so `hw read bac⇥` and `/sys/class/back…` both complete offline.
+  Hardware.listNodeKeys().forEach((key) => dynamic.push(key));
+  Hardware.listProfiles().forEach((profile) => dynamic.push(profile.id));
+  Hardware.listNodePaths().forEach((path) => dynamic.push(path));
+  QUICK_INSERTS.forEach((entry) => dynamic.push(entry.replace('|', '').trim()));
+  Predictor.setDynamic(dynamic.filter(Boolean));
+
+  Predictor.learnFromHistory(State.getHistory());
+
+  if (dom.aiMeta) {
+    const stats = Predictor.stats();
+    dom.aiMeta.textContent = `offline · ${stats.commands} rules · ${stats.phrases} words`;
+  }
+  renderAiStats();
+}
+
+/** Paint the three small counters under the AI list. */
+function renderAiStats() {
+  if (!dom.aiStats) return;
+  const stats = Predictor.stats();
+  const cells = [
+    { value: stats.commands, label: 'verbs' },
+    { value: stats.phrases, label: 'nouns' },
+    { value: stats.served, label: 'served' },
+  ];
+  dom.aiStats.innerHTML = cells
+    .map((cell) => `<div class="stat"><b>${esc(cell.value)}</b><span>${esc(cell.label)}</span></div>`)
+    .join('');
+}
+
+/** Render the floating completion popover above the input bar. */
+function renderSuggestPop(buffer) {
+  if (!dom.suggestPop) return;
+  const rows = app.suggestions.slice(0, 6);
+  if (!buffer.trim() || !rows.length) {
+    dom.suggestPop.hidden = true;
+    dom.suggestPop.innerHTML = '';
+    return;
+  }
+  dom.suggestPop.innerHTML = rows
+    .map((row, index) => {
+      const hot = index === app.hotIndex ? ' is-hot' : '';
+      return `<button class="sug${hot}" type="button" data-index="${index}">
+        <span class="sug-main">
+          <span class="sug-cmd">${esc(row.insert)}</span>
+          <span class="sug-desc">${esc(row.desc || row.label || '')}</span>
+        </span>
+        <span class="sug-kind">${esc(row.kind || 'cmd')}</span>
+      </button>`;
+    })
+    .join('');
+  dom.suggestPop.hidden = false;
+}
+
+/** Update the ghost overlay, the popover and the local-AI panel together. */
+function updateSuggestions(rawBuffer) {
+  const buffer = String(rawBuffer == null ? '' : rawBuffer);
+  if (!Predictor.commands.length) {
+    dom.ghostTyped.textContent = buffer;
+    dom.ghostTail.textContent = '';
+    return null;
+  }
+
+  const result = Predictor.complete(buffer);
+  app.suggestions = result.suggestions || [];
+  app.hotIndex = 0;
+
+  if (dom.ghostTyped) dom.ghostTyped.textContent = buffer;
+  if (dom.ghostTail) dom.ghostTail.textContent = result.inline || '';
+
+  renderSuggestPop(buffer);
+  renderAiPanel(buffer, result);
+  return result;
+}
+
+/** The right-hand assistant column: intent card + ranked list + chips. */
+function renderAiPanel(buffer, result) {
+  const intent = analyseIntent(buffer);
+  if (dom.aiIntentTitle) dom.aiIntentTitle.textContent = intent.title;
+  if (dom.aiGuidance) dom.aiGuidance.textContent = intent.guidance;
+  if (dom.aiConfidence) dom.aiConfidence.style.width = `${Math.round(intent.confidence * 100)}%`;
+
+  if (dom.aiList) {
+    const rows = (result && result.suggestions ? result.suggestions : []).slice(0, AI_ROWS);
+    if (!rows.length) {
+      dom.aiList.innerHTML = '<div class="ai-empty">No local matches yet — start with <b>help</b> to load the registry into the index.</div>';
+    } else {
+      dom.aiList.innerHTML = rows
+        .map(
+          (row, index) => `<button class="ai-row" type="button" data-index="${index}">
+            <span class="sug-main">
+              <span class="sug-cmd">${esc(row.insert)}</span>
+              <span class="sug-desc">${esc((row.desc || '').slice(0, 74))}</span>
+            </span>
+            <span class="ai-score">${esc(row.score)}</span>
+          </button>`
+        )
+        .join('');
+    }
+  }
+
+  renderAiStats();
+}
+
+/** Accept a completion, respecting word boundaries and trailing spaces. */
+function acceptSuggestion(index) {
+  const suggestion = app.suggestions[index];
+  if (!suggestion || !dom.termInput) return false;
+  const buffer = dom.termInput.value;
+  const endsWithSpace = /\s$/.test(buffer);
+  const trimmed = buffer.replace(/\s+$/, '');
+  const tokens = trimmed ? trimmed.split(/\s+/) : [];
+
+  let next = '';
+  if (!trimmed) {
+    next = `${suggestion.insert} `;
+  } else if (tokens.length <= 1 && !endsWithSpace) {
+    next = `${suggestion.insert} `;
+  } else if (endsWithSpace) {
+    next = `${trimmed} ${suggestion.insert} `;
+  } else {
+    const head = tokens.slice(0, -1).join(' ');
+    next = head ? `${head} ${suggestion.insert} ` : `${suggestion.insert} `;
+  }
+
+  dom.termInput.value = next;
+  updateSuggestions(next);
+  focusInput();
+  return true;
+}
+
+/** Quick-insert chips, filtered against the current first token. */
+function renderAiChips() {
+  if (!dom.aiChips) return;
+  dom.aiChips.innerHTML = QUICK_INSERTS.map((entry) => {
+    const value = entry.replace('|', '').trim();
+    return `<button class="qchip" type="button" data-insert="${esc(value)}">${esc(entry)}</button>`;
+  }).join('');
+}
+
+/* ── history navigation ─────────────────────────────────────────────────── */
+
+function walkHistory(direction) {
+  const rows = State.getHistory();
+  if (!rows.length || !dom.termInput) return;
+  if (app.historyCursor === -1 && direction < 0) {
+    app.historyCursor = rows.length - 1;
+  } else {
+    app.historyCursor += direction;
+  }
+  if (app.historyCursor < 0) {
+    app.historyCursor = -1;
+    dom.termInput.value = '';
+  } else {
+    app.historyCursor = Math.min(rows.length - 1, app.historyCursor);
+    dom.termInput.value = rows[app.historyCursor];
+  }
+  updateSuggestions(dom.termInput.value);
+  const end = dom.termInput.value.length;
+  try {
+    dom.termInput.setSelectionRange(end, end);
+  } catch (err) {
+    /* selection API is optional */
+  }
+}
+
+/* ── submission ─────────────────────────────────────────────────────────── */
+
+/**
+ * Execute one shell line through the command registry.
+ * @param {string} raw
+ */
+async function submitLine(raw) {
+  const line = String(raw == null ? '' : raw).trim();
+  if (!line) return;
+  if (app.busy) {
+    out('shell busy — one command at a time', 'warn');
+    return;
+  }
+
+  out(line, 'in');
+  dom.termInput.value = '';
+  updateSuggestions('');
+  app.historyCursor = -1;
+
+  State.pushHistory(line);
+  Predictor.remember(line);
+  NativeBridge.postMessage('shell.command', { line });
+
+  app.busy = true;
+  try {
+    const result = await execute(line, shellContext);
+    if (!result.ok && result.error === 'not-found') {
+      const fix = Predictor.complete(line.split(/\s+/)[0]);
+      if (fix.suggestions.length) out(`did you mean: ${fix.suggestions[0].insert}?`, 'dim');
+    }
+  } catch (err) {
+    console.error('[app] submission failed', err);
+    out(`sovereign: shell error — ${err && err.message ? err.message : String(err)}`, 'err');
+  } finally {
+    app.busy = false;
+  }
+
+  warmPredictor();
+  refreshChrome();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. SHELL CONTEXT (the contract documented in js/commands.js)
+   ═════════════════════════════════════════════════════════════════════════ */
+
+const shellContext = {
+  get bootTime() {
+    return app.bootTime;
+  },
+  out,
+  stream,
+  clear: clearLog,
+  confirm: askConfirm,
+  refresh: refreshChrome,
+  toast,
+  navigate: (view) => navigate(view, { focus: true }),
+  setTheme,
+  loadProfile,
+  getConfig: () => State.clone(app.draft),
+  getConfigName: () => (dom.cfgName && dom.cfgName.value ? dom.cfgName.value.trim() : ''),
+  getLoadedId: () => app.loadedId,
+  /** Kernel transport, handed to the `exec` / `pty` / `root` commands. */
+  transport: ShellTransport,
+};
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. CHARACTER BUILDER
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Fill a <select> from a bank, preserving the requested value. */
+function fillSelect(select, values, current) {
+  if (!select) return;
+  select.innerHTML = values
+    .map((value) => `<option value="${esc(value)}">${esc(value)}</option>`)
+    .join('');
+  const wanted = values.indexOf(current) >= 0 ? current : values[0];
+  select.value = wanted;
+  return wanted;
+}
+
+/** Populate the three pickers from the avatar banks. */
+function buildSelects() {
+  app.draft.archetype = fillSelect(dom.cfgArchetype, ARCHETYPES, app.draft.archetype);
+  app.draft.district = fillSelect(dom.cfgDistrict, DISTRICTS, app.draft.district);
+  app.draft.voice = fillSelect(dom.cfgVoice, VOICES, app.draft.voice);
+}
+
+/** Pull the current form values into a plain config object. */
+function readForm() {
+  const config = State.clone(app.draft);
+  SLIDER_FIELDS.forEach((field) => {
+    const input = dom[field.input];
+    if (input) config[field.key] = Number(input.value);
+  });
+  if (dom.cfgArchetype) config.archetype = dom.cfgArchetype.value;
+  if (dom.cfgDistrict) config.district = dom.cfgDistrict.value;
+  if (dom.cfgVoice) config.voice = dom.cfgVoice.value;
+  return config;
+}
+
+/** Write the draft into every control, then repaint the preview. */
+function paintBuilder() {
+  const config = app.draft;
+
+  SLIDER_FIELDS.forEach((field) => {
+    const input = dom[field.input];
+    if (input) {
+      const value = Number(config[field.key]);
+      input.value = String(Number.isFinite(value) ? value : 0);
+    }
+  });
+
+  if (dom.cfgName) dom.cfgName.value = app.draftName || '';
+  if (dom.cfgArchetype) dom.cfgArchetype.value = config.archetype;
+  if (dom.cfgDistrict) dom.cfgDistrict.value = config.district;
+  if (dom.cfgVoice) dom.cfgVoice.value = config.voice;
+
+  paintReadouts();
+  paintPreview();
+  paintBuilderMeta();
+}
+
+/** Update the <output> labels next to each slider. */
+function paintReadouts() {
+  SLIDER_FIELDS.forEach((field) => {
+    const output = dom[field.output];
+    if (!output) return;
+    const value = Number(app.draft[field.key]);
+    const label = SLIDER_LABELS[field.key];
+    output.textContent = label ? label(value, value) : String(value);
+  });
+}
+
+/** Repaint the SVG avatar and the live JSON matrix. */
+function paintPreview() {
+  if (dom.builderAvatar) {
+    dom.builderAvatar.innerHTML = renderAvatar(app.draft, {
+      label: `Draft operator — head blend ${app.draft.headBlend}, mix ${app.draft.blendMix}, tier ${app.draft.clothingTier}`,
+    });
+  }
+  if (dom.configMatrix) {
+    dom.configMatrix.textContent = JSON.stringify(
+      {
+        name: (dom.cfgName && dom.cfgName.value.trim()) || app.draftName || 'Unnamed Operator',
+        config: app.draft,
+        loadedId: app.loadedId,
+      },
+      null,
+      2
+    );
+  }
+}
+
+function paintBuilderMeta() {
+  if (!dom.builderMeta) return;
+  if (!app.loadedId) {
+    dom.builderMeta.textContent = 'draft · unsaved';
+    return;
+  }
+  const record = State.getProfile(app.loadedId);
+  dom.builderMeta.textContent = record
+    ? `editing ${record.slug} · ${ago(record.updatedAt)}`
+    : 'draft · unsaved';
+}
+
+/** Mirror the draft into local storage (debounced) so a reload keeps the form. */
+function persistDraftSoon() {
+  if (draftTimer) clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    draftTimer = 0;
+    State.setPref('draft', { name: app.draftName || '', config: app.draft, loadedId: app.loadedId });
+  }, 260);
+}
+
+/** Builder change handler shared by sliders, pickers and the name field. */
+function onBuilderChange() {
+  app.draft = readForm();
+  if (dom.cfgName) app.draftName = dom.cfgName.value.slice(0, 28);
+  paintReadouts();
+  paintPreview();
+  paintBuilderMeta();
+  persistDraftSoon();
+}
+
+/** Reset the Builder to a blank operator. */
+function resetDraft(opts = {}) {
+  app.draft = State.clone(State.DEFAULT_CONFIG);
+  app.loadedId = null;
+  app.draftName = '';
+  buildSelects();
+  paintBuilder();
+  persistDraftSoon();
+  if (!opts.silent) toast('Builder reset to defaults', 'warn');
+}
+
+/**
+ * Load a stored record into the Builder.
+ * @param {string} id
+ */
+function loadProfile(id) {
+  const record = State.getProfile(id);
+  if (!record) {
+    toast('record not found', 'err');
+    return;
+  }
+  app.draft = State.clone(record.config);
+  app.loadedId = record.id;
+  app.draftName = record.name;
+  buildSelects();
+  paintBuilder();
+  persistDraftSoon();
+  navigate('builder');
+  toast(`${record.name} loaded into the editor`, 'ok');
+}
+
+/** Save the draft. Updates the loaded record in place when there is one. */
+async function saveDraft() {
+  const name = ((dom.cfgName && dom.cfgName.value) || app.draftName || '').trim() || 'Unnamed Operator';
+  const config = readForm();
+  const record = await State.saveFromConfig(name, config, {
+    id: app.loadedId || undefined,
+    note: '',
+  });
+  app.draft = State.clone(record.config);
+  app.loadedId = record.id;
+  app.draftName = record.name;
+  paintBuilder();
+  persistDraftSoon();
+  toast(`Saved ${record.name} to the vault`, 'ok');
+  NativeBridge.postMessage('profile.save', {
+    id: record.id,
+    slug: record.slug,
+    name: record.name,
+    config: record.config,
+  });
+  refreshChrome();
+  return record;
+}
+
+/** Hand a record to the native bridge and mark it live. */
+async function deployProfile(id) {
+  const record = State.getProfile(id);
+  if (!record) {
+    toast('record not found', 'err');
+    return null;
+  }
+  const sent = NativeBridge.postMessage('profile.deploy', {
+    id: record.id,
+    slug: record.slug,
+    name: record.name,
+    config: record.config,
+  });
+  const live = await State.markDeployed(record.id);
+  toast(`${record.name} deployed${sent.simulated ? ' · simulated' : ''}`, 'ok');
+  refreshChrome();
+  return live;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. GALLERY
+   ═════════════════════════════════════════════════════════════════════════ */
+
+function renderGallery() {
+  if (!dom.galleryGrid) return;
+  const profiles = State.listProfiles();
+  const activeId = State.getPref('activeProfile', null);
+
+  if (dom.gallerySub) {
+    dom.gallerySub.textContent = profiles.length
+      ? `${profiles.length} profile${profiles.length === 1 ? '' : 's'} forged on this device · store: ${State.getMode()}`
+      : 'Every profile forged on this device.';
+  }
+  if (dom.galleryEmpty) dom.galleryEmpty.hidden = profiles.length > 0;
+
+  dom.galleryGrid.innerHTML = profiles
+    .map((profile) => {
+      const live = Boolean(profile.deployedAt);
+      const isActive = profile.id === activeId || live;
+      const tags = [
+        profile.config.archetype,
+        profile.config.district,
+        `voice ${profile.config.voice}`,
+        profile.seed ? 'demo' : 'local',
+      ];
+      return `<article class="card${isActive ? ' is-active' : ''}" data-id="${esc(profile.id)}">
+        <div class="card-visual">
+          <span class="card-badge${live ? ' card-badge--live' : ''}">${live ? 'live' : 'vault'}</span>
+          ${renderAvatar(profile.config, { label: `${profile.name} — ${profile.config.archetype}` })}
+        </div>
+        <div class="card-body">
+          <strong class="card-name" title="${esc(profile.name)}">${esc(profile.name)}</strong>
+          <div class="card-tags">${tags.map((tag) => `<span>${esc(tag)}</span>`).join('')}</div>
+          <pre class="card-matrix">${esc(matrixSummary(profile.config))}</pre>
+          <span class="card-stamp">saved ${esc(stamp(profile.createdAt))} · updated ${esc(ago(profile.updatedAt))}</span>
+          <div class="card-actions">
+            <button class="btn btn--primary btn--sm" type="button" data-act="deploy" data-id="${esc(profile.id)}">Deploy</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="load" data-id="${esc(profile.id)}">Load</button>
+          </div>
+        </div>
+      </article>`;
+    })
+    .join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. VAULT LEDGER
+   ═════════════════════════════════════════════════════════════════════════ */
+
+function renderVault() {
+  if (!dom.vaultBody) return;
+  const profiles = State.listProfiles();
+  const stats = State.stats();
+
+  if (dom.vaultSub) {
+    dom.vaultSub.textContent = `${stats.profiles} record${stats.profiles === 1 ? '' : 's'} · store: ${stats.mode}` +
+      (stats.seeds ? ` · ${stats.seeds} demo` : '') +
+      (stats.active ? ` · active: ${stats.active}` : '');
+  }
+  if (dom.vaultEmpty) dom.vaultEmpty.hidden = profiles.length > 0;
+
+  dom.vaultBody.innerHTML = profiles
+    .map((profile) => {
+      const live = Boolean(profile.deployedAt);
+      return `<tr data-id="${esc(profile.id)}">
+        <td>
+          <div class="cell-name">
+            <b>${esc(profile.name)}${live ? '<span class="pill-live">live</span>' : ''}</b>
+            <code>${esc(profile.slug)}</code>
+          </div>
+        </td>
+        <td><span class="cell-matrix">${esc(matrixSummary(profile.config, true).replace(/\n/g, ' · '))}</span></td>
+        <td><span class="cell-time">${esc(stamp(profile.createdAt))}</span></td>
+        <td><span class="cell-time">${esc(stamp(profile.updatedAt))}</span></td>
+        <td class="col-actions">
+          <div class="row-actions">
+            <button class="btn btn--ghost btn--sm" type="button" data-act="export" data-id="${esc(profile.id)}">Export</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-act="load" data-id="${esc(profile.id)}">Edit</button>
+            <button class="btn btn--danger btn--sm" type="button" data-act="purge" data-id="${esc(profile.id)}">Purge</button>
+          </div>
+        </td>
+      </tr>`;
+    })
+    .join('');
+}
+
+/** Print/copy a record and park it in the import field for easy copying. */
+function exportRecord(id) {
+  const text = State.exportProfile(id);
+  if (!text) {
+    toast('record not found', 'err');
+    return;
+  }
+  const profile = State.getProfile(id);
+  if (dom.importText) dom.importText.value = text;
+  copyText(text).then((ok) => {
+    toast(ok ? `Exported ${profile ? profile.name : id} · copied to clipboard` : 'Exported — JSON placed in the import field', 'ok');
+  });
+  NativeBridge.postMessage('profile.export', { id, name: profile ? profile.name : null });
+}
+
+/** Export the whole vault as a JSON envelope. */
+function exportVault() {
+  const text = State.exportAllProfiles();
+  if (dom.importText) dom.importText.value = text;
+  const downloaded = downloadText('sovereign-vault.json', text);
+  copyText(text).then((copied) => {
+    if (downloaded) toast('Vault exported · sovereign-vault.json', 'ok');
+    else if (copied) toast('Vault exported · copied to clipboard', 'ok');
+    else toast('Vault exported into the import field below', 'ok');
+  });
+  NativeBridge.postMessage('vault.export', { count: State.countProfiles() });
+}
+
+/** Best-effort clipboard write (WebView may block it without a gesture). */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (err) {
+    /* fall through to the legacy path */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', 'readonly');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch (err) {
+    return false;
+  }
+}
+
+/** Blob download; silently reports false inside containers that block it. */
+function downloadText(filename, text) {
+  try {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (err) {
+    console.warn('[app] download blocked', err);
+    return false;
+  }
+}
+
+/** Import whatever is in the textarea. */
+async function importFromField() {
+  const text = dom.importText ? dom.importText.value : '';
+  if (!String(text || '').trim()) {
+    toast('Paste a JSON record first', 'warn');
+    return;
+  }
+  try {
+    const result = await State.importProfiles(text);
+    if (!result.added) {
+      toast('Nothing imported — check the JSON shape', 'err');
+      return;
+    }
+    if (dom.importText) dom.importText.value = '';
+    toast(`Imported ${result.added} profile${result.added === 1 ? '' : 's'}`, 'ok');
+    NativeBridge.postMessage('vault.import', { added: result.added, names: result.names });
+    refreshChrome();
+  } catch (err) {
+    toast(`Import failed — ${err && err.message ? err.message : 'invalid JSON'}`, 'err');
+  }
+}
+
+/** Purge a single record behind the confirm dialog. */
+async function purgeRecord(id) {
+  const record = State.getProfile(id);
+  if (!record) {
+    toast('record not found', 'err');
+    return;
+  }
+  const ok = await askConfirm(
+    `Purge "${record.name}" (${record.slug}) from the local store? There is no server copy to restore.`,
+    { title: 'Purge record', accept: 'Purge' }
+  );
+  if (!ok) return;
+  await State.deleteProfile(record.id);
+  if (app.loadedId === record.id) {
+    app.loadedId = null;
+    app.draftName = '';
+    paintBuilder();
+    persistDraftSoon();
+  }
+  toast(`${record.name} purged`, 'warn');
+  NativeBridge.postMessage('profile.purge', { id: record.id });
+  refreshChrome();
+}
+
+/** Purge the whole vault behind the confirm dialog. */
+async function purgeVault() {
+  const count = State.countProfiles();
+  if (!count) {
+    toast('Vault already empty', 'warn');
+    return;
+  }
+  const ok = await askConfirm(
+    `Delete all ${count} local record${count === 1 ? '' : 's'}? This cannot be undone and nothing is backed up remotely.`,
+    { title: 'Purge vault', accept: 'Delete everything' }
+  );
+  if (!ok) return;
+  await State.clearProfiles();
+  app.loadedId = null;
+  app.draftName = '';
+  paintBuilder();
+  persistDraftSoon();
+  toast('Vault purged', 'warn');
+  NativeBridge.postMessage('vault.purge', {});
+  refreshChrome();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   11. CHROME / STATUS
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Repaint every derived surface from the store. Cheap; called on mutation. */
+function refreshChrome() {
+  const stats = State.stats();
+
+  if (dom.statusStore) dom.statusStore.textContent = `store: ${stats.mode}`;
+  if (dom.statusProfiles) dom.statusProfiles.textContent = `${stats.profiles} profile${stats.profiles === 1 ? '' : 's'}`;
+  if (dom.statusActive) dom.statusActive.textContent = `active: ${stats.active || 'none'}`;
+  if (dom.termMeta) dom.termMeta.textContent = `ttys0 · ${stats.mode} · ${NativeBridge.mode}`;
+  if (dom.aiMeta) {
+    const pstats = Predictor.stats();
+    dom.aiMeta.textContent = `offline · ${pstats.commands} rules · ${pstats.phrases} words`;
+  }
+  if (dom.bridgeChip) {
+    dom.bridgeChip.textContent = NativeBridge.isNative ? 'bridge: native' : 'bridge: offline';
+    dom.bridgeChip.classList.toggle('is-native', NativeBridge.isNative);
+  }
+  if (dom.execChip) {
+    const mode = ShellTransport.mode;
+    dom.execChip.textContent = `exec: ${mode}`;
+    dom.execChip.classList.toggle('is-native', mode === 'native');
+    dom.execChip.classList.toggle('is-root', mode === 'root');
+    dom.execChip.title =
+      mode === 'simulated'
+        ? 'No native host: shell lines are queued as envelopes, never executed.'
+        : mode === 'root'
+          ? 'Superuser granted: /sys writes may reach the kernel.'
+          : 'Native host present, unprivileged: reads work, writes need root.';
+  }
+
+  renderAiStats();
+  renderGallery();
+  renderVault();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   12. EVENT WIRING
+   ═════════════════════════════════════════════════════════════════════════ */
+
+function bindTabs() {
+  if (dom.viewTabs) {
+    dom.viewTabs.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-target]');
+      if (!button) return;
+      navigate(button.getAttribute('data-target'), { focus: button.getAttribute('data-target') === 'terminal' });
+    });
+    dom.viewTabs.addEventListener('keydown', (event) => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (keys.indexOf(event.key) < 0) return;
+      event.preventDefault();
+      const current = VIEWS.indexOf(app.view);
+      let next = current;
+      if (event.key === 'ArrowRight') next = (current + 1) % VIEWS.length;
+      if (event.key === 'ArrowLeft') next = (current - 1 + VIEWS.length) % VIEWS.length;
+      if (event.key === 'Home') next = 0;
+      if (event.key === 'End') next = VIEWS.length - 1;
+      navigate(VIEWS[next], { focus: VIEWS[next] === 'terminal' });
+      const tab = $(`tab-${VIEWS[next]}`);
+      if (tab) tab.focus();
+    });
+  }
+
+  document.querySelectorAll('[data-goto]').forEach((node) => {
+    node.addEventListener('click', () => navigate(node.getAttribute('data-goto'), { focus: true }));
+  });
+}
+
+function bindTerminal() {
+  if (dom.termForm) {
+    dom.termForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitLine(dom.termInput ? dom.termInput.value : '');
+    });
+  }
+
+  if (dom.termInput) {
+    dom.termInput.addEventListener('input', () => {
+      app.historyCursor = -1;
+      updateSuggestions(dom.termInput.value);
+    });
+
+    dom.termInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') {
+        if (app.suggestions.length) {
+          event.preventDefault();
+          const index = event.shiftKey ? Math.max(0, app.hotIndex - 1) : app.hotIndex;
+          acceptSuggestion(index);
+        }
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        const atEnd = dom.termInput.selectionStart === dom.termInput.value.length;
+        if (atEnd && dom.ghostTail && dom.ghostTail.textContent) {
+          event.preventDefault();
+          acceptSuggestion(0);
+        }
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        walkHistory(-1);
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        walkHistory(1);
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (dom.suggestPop) dom.suggestPop.hidden = true;
+        dom.termInput.value = '';
+        updateSuggestions('');
+        return;
+      }
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        submitLine(dom.termInput.value);
+      }
+    });
+
+    dom.termInput.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (dom.suggestPop) dom.suggestPop.hidden = true;
+      }, 140);
+    });
+    dom.termInput.addEventListener('focus', () => {
+      if (dom.termInput.value) updateSuggestions(dom.termInput.value);
+    });
+  }
+
+  if (dom.suggestPop) {
+    dom.suggestPop.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest('[data-index]');
+      if (!button) return;
+      event.preventDefault();
+      acceptSuggestion(Number(button.getAttribute('data-index')));
+    });
+  }
+
+  if (dom.aiList) {
+    dom.aiList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-index]');
+      if (!button) return;
+      acceptSuggestion(Number(button.getAttribute('data-index')));
+    });
+  }
+
+  if (dom.aiChips) {
+    dom.aiChips.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-insert]');
+      if (!button) return;
+      const value = button.getAttribute('data-insert');
+      if (dom.termInput) dom.termInput.value = value;
+      updateSuggestions(value);
+      focusInput();
+    });
+  }
+
+  if (dom.termClear) {
+    dom.termClear.addEventListener('click', () => {
+      clearLog();
+      out('scrollback cleared — store untouched', 'dim');
+    });
+  }
+
+  const termPanel = dom.termLog ? dom.termLog.closest('.panel--term') : null;
+  if (termPanel) {
+    termPanel.addEventListener('click', (event) => {
+      if (event.target.closest('button, input, a')) return;
+      const selection = window.getSelection ? window.getSelection() : null;
+      if (selection && String(selection).length) return;
+      focusInput();
+    });
+  }
+}
+
+function bindBuilder() {
+  SLIDER_FIELDS.forEach((field) => {
+    const input = dom[field.input];
+    if (input) input.addEventListener('input', onBuilderChange);
+  });
+
+  [dom.cfgName, dom.cfgArchetype, dom.cfgDistrict, dom.cfgVoice].forEach((node) => {
+    if (!node) return;
+    node.addEventListener('input', onBuilderChange);
+    node.addEventListener('change', onBuilderChange);
+  });
+
+  if (dom.builderReset) {
+    dom.builderReset.addEventListener('click', () => resetDraft());
+  }
+
+  if (dom.saveProfile) {
+    dom.saveProfile.addEventListener('click', () => {
+      saveDraft().catch((err) => {
+        console.error('[app] save failed', err);
+        toast('Save failed — see console', 'err');
+      });
+    });
+  }
+
+  if (dom.saveAndDeploy) {
+    dom.saveAndDeploy.addEventListener('click', async () => {
+      try {
+        const record = await saveDraft();
+        await deployProfile(record.id);
+      } catch (err) {
+        console.error('[app] save+deploy failed', err);
+        toast('Deploy failed — see console', 'err');
+      }
+    });
+  }
+}
+
+function bindGallery() {
+  if (dom.galleryGrid) {
+    dom.galleryGrid.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-act]');
+      if (!button) return;
+      const id = button.getAttribute('data-id');
+      const act = button.getAttribute('data-act');
+      if (act === 'deploy') {
+        deployProfile(id).catch((err) => console.error('[app] deploy failed', err));
+      } else if (act === 'load') {
+        loadProfile(id);
+      }
+    });
+  }
+
+  if (dom.galleryNew) {
+    dom.galleryNew.addEventListener('click', () => {
+      resetDraft({ silent: true });
+      navigate('builder', { focus: true });
+      toast('Blank operator ready', 'ok');
+    });
+  }
+}
+
+function bindVault() {
+  if (dom.vaultBody) {
+    dom.vaultBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-act]');
+      if (!button) return;
+      const id = button.getAttribute('data-id');
+      const act = button.getAttribute('data-act');
+      if (act === 'export') exportRecord(id);
+      else if (act === 'load') loadProfile(id);
+      else if (act === 'purge') purgeRecord(id).catch((err) => console.error('[app] purge failed', err));
+    });
+  }
+
+  if (dom.exportAll) dom.exportAll.addEventListener('click', exportVault);
+  if (dom.purgeAll) dom.purgeAll.addEventListener('click', () => {
+    purgeVault().catch((err) => console.error('[app] vault purge failed', err));
+  });
+  if (dom.importRun) dom.importRun.addEventListener('click', () => {
+    importFromField().catch((err) => console.error('[app] import failed', err));
+  });
+  if (dom.importClear) {
+    dom.importClear.addEventListener('click', () => {
+      if (dom.importText) dom.importText.value = '';
+      toast('Import field cleared', 'warn');
+    });
+  }
+}
+
+function bindShell() {
+  if (dom.themeChip) dom.themeChip.addEventListener('click', cycleTheme);
+
+  if (dom.modalCancel) dom.modalCancel.addEventListener('click', () => closeModal(false));
+  if (dom.modalAccept) dom.modalAccept.addEventListener('click', () => closeModal(true));
+  if (dom.modalScrim) {
+    dom.modalScrim.addEventListener('click', (event) => {
+      if (event.target === dom.modalScrim) closeModal(false);
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && dom.modalScrim && !dom.modalScrim.hidden) {
+      event.preventDefault();
+      closeModal(false);
+      return;
+    }
+    // Ctrl/Cmd + K jumps to the terminal and focuses the prompt.
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      navigate('terminal', { focus: true });
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    navigate(routeFromHash(), { silent: true });
+  });
+
+  let resizeTimer = 0;
+  const onResize = () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = 0;
+      scrollLog();
+      if (document.activeElement === dom.termInput && dom.termInput) {
+        updateSuggestions(dom.termInput.value);
+      }
+    }, 160);
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+}
+
+/** Native → web message pump. */
+function bindNativeInbound() {
+  NativeBridge.onNativeMessage((message) => {
+    const command = String((message && message.command) || '').toLowerCase();
+    const payload = (message && message.payload) || {};
+    if (!command) return;
+
+    /* ── kernel transport: stream first, never spam the log with headers ── */
+    if (command === 'shell.stdout' || command === 'shell.stderr') {
+      const text = String(payload.text || payload.data || '');
+      if (text) out(text, command === 'shell.stderr' ? 'err' : 'stream');
+      return;
+    }
+    if (command === 'shell.ready') {
+      out(`[pty] session ${payload.sessionId || 'local'} ready · ${payload.cols || 80}×${payload.rows || 24}`, 'ok');
+      refreshChrome();
+      return;
+    }
+    if (command === 'shell.exit') {
+      out(`[pty] child exited · code ${payload.code == null ? '—' : payload.code}`, 'warn');
+      refreshChrome();
+      return;
+    }
+    if (command === 'hw.value') {
+      out(`${payload.node || 'node'} → ${payload.value == null ? '—' : String(payload.value).trim()}`, 'accent');
+      out(`  ${payload.path || ''}`, 'dim');
+      return;
+    }
+    if (command === 'hw.result') {
+      const ok = payload.ok !== false;
+      out(`${ok ? 'write accepted' : 'write refused'} · ${payload.path || ''}`, ok ? 'ok' : 'err');
+      if (payload.error) out(`  ${payload.error}`, 'err');
+      return;
+    }
+    if (command === 'root.result') {
+      out(payload.granted ? 'root granted' : `root refused — ${payload.reason || 'no manager answered'}`, payload.granted ? 'ok' : 'warn');
+      refreshChrome();
+      return;
+    }
+
+    out(`[native] ${command}`, 'dim');
+
+    if (command === 'app.ping') {
+      NativeBridge.postMessage('app.pong', { at: Date.now() });
+      return;
+    }
+    if (command === 'shell.exec' || command === 'shell.command') {
+      if (payload.line) submitLine(payload.line);
+      return;
+    }
+    if (command === 'theme.set') {
+      setTheme(String(payload.theme || State.DEFAULT_THEME)).catch(() => {});
+      return;
+    }
+    if (command === 'view.open') {
+      navigate(String(payload.view || 'terminal'));
+      return;
+    }
+    if (command === 'profile.deploy' && payload.id) {
+      deployProfile(String(payload.id)).catch(() => {});
+    }
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   13. BOOT SEQUENCE
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Console banner — violet, local, no network. */
+function bootBanner() {
+  out('╔══════════════════════════════════════════════════════════╗', 'banner');
+  out('║   S O V E R E I G N   ·   local terminal workspace       ║', 'banner');
+  out('╚══════════════════════════════════════════════════════════╝', 'banner');
+  out('', 'dim');
+  out(`theme ${State.getTheme()} (boot default) · store ${State.getMode()} · bridge ${NativeBridge.mode}`, 'dim');
+  out('', 'dim');
+  out('The shell is live. Try: help · status · ls · deploy <handle>', 'out');
+  out('Predictions resolve locally: Tab or → accepts, ↑↓ walks history.', 'dim');
+  out('', '');
+}
+
+/** Restore the persisted Builder draft, if any. */
+function restoreDraft() {
+  const saved = State.getPref('draft', null);
+  if (saved && typeof saved === 'object' && saved.config) {
+    app.draft = { ...State.clone(State.DEFAULT_CONFIG), ...State.clone(saved.config) };
+    app.draftName = String(saved.name || '').slice(0, 28);
+    app.loadedId = saved.loadedId || null;
+    if (app.loadedId && !State.getProfile(app.loadedId)) app.loadedId = null;
+    return;
+  }
+  app.draftName = '';
+  app.loadedId = null;
+  app.draft = State.clone(State.DEFAULT_CONFIG);
+}
+
+async function boot() {
+  cacheDom();
+
+  // Violet first: the app paints correctly even if hydration fails below.
+  applyTheme(State.DEFAULT_THEME);
+
+  // No session survives a reload: the host process is gone with the page.
+  ShellTransport.reset();
+
+  bindShell();
+  bindTabs();
+  bindTerminal();
+  bindBuilder();
+  bindGallery();
+  bindVault();
+  bindNativeInbound();
+
+  try {
+    await State.init();
+    await State.ensureSeed();
+  } catch (err) {
+    console.error('[app] store init failed', err);
+    toast('Storage unavailable — running in memory mode', 'err');
+  }
+
+  applyTheme(State.getTheme());
+  restoreDraft();
+  buildSelects();
+  paintBuilder();
+  renderAiChips();
+  warmPredictor();
+  refreshChrome();
+
+  State.subscribe((event) => {
+    if (event.type === 'pref:changed') {
+      if (event.detail && event.detail.key === 'theme') applyTheme(event.detail.value);
+      return; // plain preference writes never repaint the record surfaces
+    }
+    refreshChrome();
+  });
+
+  bootBanner();
+  navigate(routeFromHash(), { silent: true });
+
+  // Hand the terminal a fresh predictor pass so the assistant panel is warm.
+  if (dom.termInput) updateSuggestions(dom.termInput.value);
+
+  NativeBridge.notifyReady({
+    theme: State.getTheme(),
+    profiles: State.countProfiles(),
+  });
+
+  app.ready = true;
+  refreshChrome();
+}
+
+/* ── go ─────────────────────────────────────────────────────────────────── */
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    boot().catch((err) => {
+      console.error('[app] boot failed', err);
+    });
+  });
+} else {
+  boot().catch((err) => {
+    console.error('[app] boot failed', err);
+  });
+}
+
+/* Expose a deliberately tiny surface for the native host + manual debugging. */
+if (typeof window !== 'undefined') {
+  const host = /** @type {any} */ (window);
+  host.SovereignApp = {
+    navigate,
+    submit: submitLine,
+    setTheme,
+    get state() {
+      return { view: app.view, ready: app.ready, draft: State.clone(app.draft), loadedId: app.loadedId };
+    },
+  };
+}

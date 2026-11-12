@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" role="img" aria-label="Head blend part sheet">
+  <rect width="640" height="220" fill="#0c0618" />
+  <g font-family="ui-monospace,monospace" font-size="11" fill="#806da8">
+    <text x="16" y="24">HEAD BLEND BANK — 10 SKELETON VARIANTS (index → skull width / jaw / eye spacing)</text>
+  </g>
+  <g fill="none" stroke="#a879ff" stroke-width="1.6" opacity="0.9">
+    <g transform="translate(24 46)">
+      <ellipse cx="26" cy="42" rx="19" ry="26" /><rect x="18" y="66" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(88 46)">
+      <ellipse cx="26" cy="42" rx="20" ry="27" /><rect x="18" y="67" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(152 46)">
+      <ellipse cx="26" cy="42" rx="21" ry="26" /><rect x="18" y="66" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(216 46)">
+      <ellipse cx="26" cy="42" rx="18" ry="28" /><rect x="18" y="68" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(280 46)">
+      <ellipse cx="26" cy="42" rx="19" ry="27" /><rect x="18" y="67" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(344 46)">
+      <ellipse cx="26" cy="42" rx="22" ry="26" /><rect x="18" y="66" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(408 46)">
+      <ellipse cx="26" cy="42" rx="20" ry="28" /><rect x="18" y="68" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(472 46)">
+      <ellipse cx="26" cy="42" rx="21" ry="27" /><rect x="18" y="67" width="16" height="22" rx="6" />
+    </g>
+    <g transform="translate(536 46)">
+      <ellipse cx="26" cy="42" rx="19" ry="26" /><rect x="18" y="66" width="16" height="22" rx="6" />
+    </g>
+  </g>
+  <g font-family="ui-monospace,monospace" font-size="10" fill="#5c4c80" text-anchor="middle">
+    <text x="50" y="196">0</text><text x="114" y="196">1</text><text x="178" y="196">2</text>
+    <text x="242" y="196">3</text><text x="306" y="196">4</text><text x="370" y="196">5</text>
+    <text x="434" y="196">6</text><text x="498" y="196">7</text><text x="562" y="196">8</text>
+  </g>
+  <text x="608" y="196" font-family="ui-monospace,monospace" font-size="10" fill="#5c4c80" text-anchor="middle">9</text>
+</svg>

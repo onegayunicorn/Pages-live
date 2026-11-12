@@ -1,0 +1,302 @@
+/*
+ * SOVEREIGN — android/native/pty_jni.c
+ * ---------------------------------------------------------------------------
+ * The real thing the brief describes:
+ *
+ *     posix_openpt(/dev/ptmx) → grantpt → unlockpt → ptsname → fork
+ *       → setsid → ioctl(TIOCSCTTY) → dup2(0,1,2) → execve(/system/bin/sh)
+ *
+ * Everything below is plain POSIX against bionic; no libutil, no NDK helper
+ * library, nothing that changes between API levels.
+ *
+ * The master fd is handed to Kotlin as a jint. Reads are byte-exact; the UTF-8
+ * decode happens in Kotlin, so a multi-byte sequence split across two reads is
+ * lossy at the seam. A production build would carry a decoder state across
+ * reads — noted honestly instead of hidden.
+ *
+ * Build (optional module):
+ *     cmake -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake ...
+ * without it, PtyShell falls back to the pipe transport and says so.
+ */
+
+#include <jni.h>
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
+
+#define SOV_MAX_SESSIONS 32
+#define SOV_READ_MAX 8192
+
+typedef struct {
+    int used;
+    int fd;
+    pid_t pid;
+} sov_session;
+
+static sov_session g_sessions[SOV_MAX_SESSIONS];
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* ── helpers ─────────────────────────────────────────────────────────────── */
+
+static int sov_slot_alloc(int fd, pid_t pid) {
+    int result = -1;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < SOV_MAX_SESSIONS; i += 1) {
+        if (!g_sessions[i].used) {
+            g_sessions[i].used = 1;
+            g_sessions[i].fd = fd;
+            g_sessions[i].pid = pid;
+            result = i;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return result;
+}
+
+static int sov_slot_find(int fd) {
+    int result = -1;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < SOV_MAX_SESSIONS; i += 1) {
+        if (g_sessions[i].used && g_sessions[i].fd == fd) {
+            result = i;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return result;
+}
+
+static void sov_slot_free(int slot) {
+    pthread_mutex_lock(&g_lock);
+    if (slot >= 0 && slot < SOV_MAX_SESSIONS) {
+        g_sessions[slot].used = 0;
+        g_sessions[slot].fd = -1;
+        g_sessions[slot].pid = -1;
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+/* Open a pty master and return both ends. */
+static int sov_open_pty(int cols, int rows, int *out_slave) {
+    int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (master < 0) {
+        return -1;
+    }
+    if (grantpt(master) != 0 || unlockpt(master) != 0) {
+        close(master);
+        return -1;
+    }
+
+    char *slave_name = ptsname(master);
+    if (slave_name == NULL) {
+        close(master);
+        return -1;
+    }
+
+    int slave = open(slave_name, O_RDWR | O_NOCTTY);
+    if (slave < 0) {
+        close(master);
+        return -1;
+    }
+
+    struct winsize size;
+    memset(&size, 0, sizeof(size));
+    size.ws_col = (unsigned short) cols;
+    size.ws_row = (unsigned short) rows;
+    ioctl(master, TIOCSWINSZ, &size);
+    ioctl(slave, TIOCSWINSZ, &size);
+
+    *out_slave = slave;
+    return master;
+}
+
+/* ── JNI surface ─────────────────────────────────────────────────────────── */
+
+JNIEXPORT jint JNICALL
+Java_com_sovereign_workspace_NativePty_fork(JNIEnv *env, jobject thiz,
+                                            jstring shell, jint cols, jint rows) {
+    (void) thiz;
+
+    const char *shell_path = (*env)->GetStringUTFChars(env, shell, NULL);
+    if (shell_path == NULL) {
+        return -1;
+    }
+
+    int slave = -1;
+    int master = sov_open_pty((int) cols, (int) rows, &slave);
+    if (master < 0) {
+        (*env)->ReleaseStringUTFChars(env, shell, shell_path);
+        return -1;
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(master);
+        close(slave);
+        (*env)->ReleaseStringUTFChars(env, shell, shell_path);
+        return -1;
+    }
+
+    if (pid == 0) {
+        /* child: become a session leader and adopt the slave as controlling tty */
+        setsid();
+        ioctl(slave, TIOCSCTTY, 0);
+
+        dup2(slave, STDIN_FILENO);
+        dup2(slave, STDOUT_FILENO);
+        dup2(slave, STDERR_FILENO);
+        if (slave > STDERR_FILENO) {
+            close(slave);
+        }
+        close(master);
+
+        setenv("TERM", "xterm-256color", 1);
+        setenv("LANG", "C.UTF-8", 1);
+        setenv("PS1", "sovereign:\\w$ ", 1);
+
+        /* execvp resolves /system/bin/sh from PATH; `su` resolves the manager
+           binary the same way, so root comes from the device, not from us. */
+        execlp(shell_path, shell_path, "-i", (char *) NULL);
+        _exit(127);
+    }
+
+    close(slave);
+    (*env)->ReleaseStringUTFChars(env, shell, shell_path);
+
+    if (sov_slot_alloc(master, pid) < 0) {
+        close(master);
+        kill(pid, SIGHUP);
+        return -1;
+    }
+
+    return (jint) master;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_sovereign_workspace_NativePty_read(JNIEnv *env, jobject thiz,
+                                            jint fd, jint maxBytes) {
+    (void) thiz;
+
+    if (maxBytes <= 0 || maxBytes > SOV_READ_MAX) {
+        maxBytes = SOV_READ_MAX;
+    }
+
+    char buffer[SOV_READ_MAX + 1];
+    ssize_t read_bytes;
+
+    do {
+        read_bytes = read((int) fd, buffer, (size_t) maxBytes);
+    } while (read_bytes < 0 && errno == EINTR);
+
+    if (read_bytes <= 0) {
+        return NULL;
+    }
+
+    buffer[read_bytes] = '\0';
+    return (*env)->NewStringUTF(env, buffer);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_sovereign_workspace_NativePty_write(JNIEnv *env, jobject thiz,
+                                             jint fd, jbyteArray data) {
+    (void) thiz;
+
+    jsize length = (*env)->GetArrayLength(env, data);
+    if (length <= 0) {
+        return 0;
+    }
+
+    jbyte *bytes = (*env)->GetByteArrayElements(env, data, NULL);
+    if (bytes == NULL) {
+        return -1;
+    }
+
+    jint written = 0;
+    while (written < length) {
+        ssize_t chunk = write((int) fd, bytes + written, (size_t) (length - written));
+        if (chunk < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            written = -1;
+            break;
+        }
+        written += (jint) chunk;
+    }
+
+    (*env)->ReleaseByteArrayElements(env, data, bytes, JNI_ABORT);
+    return written;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_sovereign_workspace_NativePty_resize(JNIEnv *env, jobject thiz,
+                                              jint fd, jint cols, jint rows) {
+    (void) env;
+    (void) thiz;
+
+    struct winsize size;
+    memset(&size, 0, sizeof(size));
+    size.ws_col = (unsigned short) cols;
+    size.ws_row = (unsigned short) rows;
+
+    if (ioctl((int) fd, TIOCSWINSZ, &size) != 0) {
+        return -1;
+    }
+
+    /* The kernel delivers SIGWINCH to the foreground process group for us. */
+    return 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_sovereign_workspace_NativePty_waitFor(JNIEnv *env, jobject thiz, jint fd) {
+    (void) env;
+    (void) thiz;
+
+    int slot = sov_slot_find((int) fd);
+    if (slot < 0) {
+        return -1;
+    }
+
+    pid_t pid = g_sessions[slot].pid;
+    int status = 0;
+
+    if (waitpid(pid, &status, 0) < 0) {
+        return -1;
+    }
+    if (WIFEXITED(status)) {
+        return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status)) {
+        return 128 + WTERMSIG(status);
+    }
+    return -1;
+}
+
+JNIEXPORT void JNICALL
+Java_com_sovereign_workspace_NativePty_close(JNIEnv *env, jobject thiz, jint fd) {
+    (void) env;
+    (void) thiz;
+
+    int slot = sov_slot_find((int) fd);
+    if (slot >= 0) {
+        pid_t pid = g_sessions[slot].pid;
+        if (pid > 0) {
+            /* Hang up the child rather than leaking a shell per session. */
+            kill(pid, SIGHUP);
+        }
+        sov_slot_free(slot);
+    }
+
+    close((int) fd);
+}

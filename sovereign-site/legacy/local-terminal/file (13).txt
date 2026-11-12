@@ -1,0 +1,897 @@
+/**
+ * SOVEREIGN — js/bridge.js
+ * ---------------------------------------------------------------------------
+ * Two responsibilities, kept together because they are both "the layer between
+ * the shell and everything that is not the shell":
+ *
+ *   A. NativeBridge — the abstract WebView IPC adapter.
+ *      Android injects an object named `AndroidBridge` via
+ *      `webView.addJavascriptInterface(bridge, "AndroidBridge")`.
+ *      If that object is absent (desktop browser, plain HTTP preview) every
+ *      call is logged to the console instead of throwing.
+ *
+ *   B. Predictor — the offline autocomplete / predictive engine.
+ *      A deterministic local index over the command registry, its argument
+ *      vocabulary and the operator's own command history. No model download,
+ *      no network, no async: `complete()` is synchronous and cheap.
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   A. NATIVE BRIDGE
+   ═════════════════════════════════════════════════════════════════════════ */
+
+export const BRIDGE_CHANNEL = 'sovereign';
+
+/** @type {Set<(msg:Object)=>void>} */
+const inboundHandlers = new Set();
+
+/** Console-only transcript of everything the app tried to send. */
+const outboundLog = [];
+
+/** Kernel-transport event lane: shell.*, hw.*, root.* envelopes. */
+const shellListeners = new Set();
+
+/**
+ * Fan a kernel-transport event out to subscribers.
+ * @param {Object} event
+ */
+function emitShell(event) {
+  shellListeners.forEach((fn) => {
+    try {
+      fn(event);
+    } catch (err) {
+      console.warn('[bridge] shell listener threw', err);
+    }
+  });
+}
+
+/** The WebView host injects `window.AndroidBridge`; it is not in lib.dom. */
+const hostWindow = /** @type {any} */ (typeof window !== 'undefined' ? window : {});
+
+export const NativeBridge = {
+  /** True when the Android WebView host injected its interface object. */
+  get isNative() {
+    return Boolean(hostWindow.AndroidBridge) && typeof hostWindow.AndroidBridge.postMessage === 'function';
+  },
+
+  /** 'native' | 'desktop' */
+  get mode() {
+    return this.isNative ? 'native' : 'desktop';
+  },
+
+  /**
+   * Send a command envelope to the native host.
+   *
+   * @param {string} command e.g. 'profile.deploy', 'vault.export', 'app.ready'
+   * @param {Object} [payload] JSON-safe payload
+   * @returns {{ok:boolean, transport:'native'|'desktop', simulated?:boolean, error?:string}}
+   */
+  postMessage(command, payload = {}) {
+    const envelope = {
+      channel: BRIDGE_CHANNEL,
+      command: String(command || 'noop'),
+      payload: payload && typeof payload === 'object' ? payload : { value: payload },
+      issuedAt: new Date().toISOString(),
+    };
+
+    outboundLog.push(envelope);
+    if (outboundLog.length > 200) outboundLog.shift();
+
+    if (this.isNative) {
+      try {
+        // Android's JavascriptInterface only receives primitives reliably,
+        // so the envelope is always serialised.
+        hostWindow.AndroidBridge.postMessage(JSON.stringify(envelope));
+        this.trace('native →', envelope);
+        return { ok: true, transport: 'native' };
+      } catch (err) {
+        console.warn('[bridge] native postMessage failed, degrading to console', err);
+        this.trace('desktop →', envelope);
+        return { ok: false, transport: 'desktop', simulated: true, error: String(err) };
+      }
+    }
+
+    // Desktop / preview: never throw. Log cleanly and report a simulation.
+    this.trace('desktop →', envelope);
+    return { ok: true, transport: 'desktop', simulated: true };
+  },
+
+  /** Console trace with a stable prefix so it is greppable in logcat. */
+  trace(direction, envelope) {
+    const tag = `%c[bridge:${this.mode}] ${direction}`;
+    const css = 'color:#a879ff;font-weight:600';
+    try {
+      console.log(tag, css, envelope);
+    } catch (err) {
+      /* console may be unavailable in exotic containers — ignore */
+    }
+  },
+
+  /**
+   * Register a handler for messages pushed back from native code. The Android
+   * side calls `webView.evaluateJavascript("__sovereignNativeReceive(...)")`.
+   * @param {(msg:Object)=>void} handler
+   * @returns {() => void} unsubscribe
+   */
+  onNativeMessage(handler) {
+    inboundHandlers.add(handler);
+    return () => inboundHandlers.delete(handler);
+  },
+
+  /** Handshake so the host knows the web layer finished booting. */
+  notifyReady(meta = {}) {
+    return this.postMessage('app.ready', {
+      view: 'terminal',
+      theme: meta.theme || 'violet',
+      profiles: Number(meta.profiles) || 0,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+    });
+  },
+
+  /** Diagnostics for the `bridge` shell command. */
+  status() {
+    return {
+      mode: this.mode,
+      hasAndroidBridge: this.isNative,
+      outbound: outboundHandlersCount(outboundLog),
+      inboundHandlers: inboundHandlers.size,
+      channel: BRIDGE_CHANNEL,
+      last: outboundLog.length ? outboundLog[outboundLog.length - 1] : null,
+    };
+  },
+
+  /** Everything the app has tried to send (used by `bridge log`). */
+  log() {
+    return outboundLog.slice();
+  },
+};
+
+function outboundHandlersCount(list) {
+  return list.length;
+}
+
+/**
+ * Inbound pump. Android evaluates this global with a JSON string or object.
+ * Defined at module scope so hosts can call it without reaching into the app.
+ * @param {string|Object} raw
+ */
+export function __sovereignNativeReceive(raw) {
+  let message = raw;
+  if (typeof raw === 'string') {
+    try {
+      message = JSON.parse(raw);
+    } catch (err) {
+      message = { command: 'raw', payload: { text: raw } };
+    }
+  }
+  NativeBridge.trace('native ←', message);
+  inboundHandlers.forEach((fn) => {
+    try {
+      fn(message);
+    } catch (err) {
+      console.warn('[bridge] inbound handler threw', err);
+    }
+  });
+
+  // Kernel-transport lane. The PTY, the sysfs guard and the privilege probe
+  // keep their own protocol state so UI code never has to parse it.
+  const shellCommand = String((message && message.command) || '').toLowerCase();
+  const isKernelEvent =
+    shellCommand.indexOf('shell.') === 0 ||
+    shellCommand.indexOf('hw.') === 0 ||
+    shellCommand.indexOf('root.') === 0;
+  if (isKernelEvent) {
+    ShellTransport._apply(message);
+    emitShell(message);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  /** @type {any} */ (window).__sovereignNativeReceive = __sovereignNativeReceive;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   A2. KERNEL TRANSPORT (PTY session + privileged exec)
+   ═════════════════════════════════════════════════════════════════════════
+
+   A WebView cannot fork(). The PTY lives in android/PtyShell.kt: it opens
+   /dev/ptmx, forks, execve()s /system/bin/sh and pumps the master fd back over
+   this channel as `shell.stdout` chunks.
+
+   What this object owns is the SESSION STATE — open/closed, size, privilege —
+   plus the request envelopes. Without a native host every call degrades to a
+   clearly-labelled simulation, exactly like the rest of the bridge. */
+
+export const PTY_PROTOCOL = {
+  open: 'shell.pty.open',
+  write: 'shell.pty.write',
+  resize: 'shell.pty.resize',
+  close: 'shell.pty.close',
+  exec: 'shell.exec',
+  stdout: 'shell.stdout',
+  stderr: 'shell.stderr',
+  exit: 'shell.exit',
+  ready: 'shell.ready',
+  rootProbe: 'root.probe',
+  rootResult: 'root.result',
+};
+
+export const ShellTransport = {
+  /** Session handle issued by the host, or null when closed. */
+  sessionId: null,
+  /** 'idle' | 'opening' | 'open' | 'closed' */
+  state: 'idle',
+  cols: 0,
+  rows: 0,
+  /** True once root.probe came back granted. */
+  privilege: false,
+  /** Reason for the last refusal, for the status line. */
+  lastError: null,
+  /** Octet counters kept from the stream, for `pty status`. */
+  bytesIn: 0,
+  bytesOut: 0,
+
+  /** 'simulated' | 'native' | 'root' — what the shell is actually able to do. */
+  get mode() {
+    if (!NativeBridge.isNative) return 'simulated';
+    return this.privilege ? 'root' : 'native';
+  },
+
+  get isOpen() {
+    return this.state === 'open';
+  },
+
+  /**
+   * Ask the host to allocate a PTY.
+   * @param {{cols?:number, rows?:number, shell?:string}} [opts]
+   */
+  open(opts = {}) {
+    const cols = clampInt(opts.cols, 20, 400, 80);
+    const rows = clampInt(opts.rows, 8, 200, 24);
+
+    if (this.state === 'open') {
+      return { ok: false, alreadyOpen: true, sessionId: this.sessionId, transport: this.mode };
+    }
+
+    this.cols = cols;
+    this.rows = rows;
+    this.state = 'opening';
+    this.lastError = null;
+
+    const result = NativeBridge.postMessage(PTY_PROTOCOL.open, {
+      cols,
+      rows,
+      shell: typeof opts.shell === 'string' && opts.shell ? opts.shell : '/system/bin/sh',
+      privileged: this.privilege,
+    });
+
+    if (result.simulated) {
+      // No host: model an open session so the UI stays coherent, but never
+      // claim that a real process exists.
+      this.state = 'open';
+      this.sessionId = 'sim-local';
+      return { ok: true, simulated: true, sessionId: this.sessionId, cols, rows, transport: 'desktop' };
+    }
+
+    return { ok: true, simulated: false, cols, rows, transport: 'native', sessionId: this.sessionId };
+  },
+
+  /**
+   * Feed a line (or raw keystrokes) to the session.
+   * @param {string} data
+   */
+  write(data) {
+    const chunk = String(data == null ? '' : data);
+    if (!chunk) return { ok: false, error: 'nothing to write' };
+    if (!this.isOpen) return { ok: false, error: 'no session — run `pty open` first' };
+
+    this.bytesOut += chunk.length;
+    const result = NativeBridge.postMessage(PTY_PROTOCOL.write, {
+      sessionId: this.sessionId,
+      data: chunk,
+    });
+    return { ok: true, simulated: Boolean(result.simulated), bytes: chunk.length };
+  },
+
+  /** @param {number} cols @param {number} rows */
+  resize(cols, rows) {
+    const c = clampInt(cols, 20, 400, this.cols || 80);
+    const r = clampInt(rows, 8, 200, this.rows || 24);
+    this.cols = c;
+    this.rows = r;
+    if (!this.isOpen) return { ok: false, error: 'no session to resize' };
+    NativeBridge.postMessage(PTY_PROTOCOL.resize, { sessionId: this.sessionId, cols: c, rows: r });
+    return { ok: true, cols: c, rows: r };
+  },
+
+  close() {
+    if (!this.isOpen) return { ok: false, error: 'no session is open' };
+    const sessionId = this.sessionId;
+    NativeBridge.postMessage(PTY_PROTOCOL.close, { sessionId });
+    this.state = 'closed';
+    this.sessionId = null;
+    return { ok: true, sessionId };
+  },
+
+  /**
+   * Dispatch a complete command line. This is the one call that can actually
+   * reach hardware, and only when a native host is present.
+   * @param {string} line
+   */
+  exec(line) {
+    const command = String(line == null ? '' : line).trim();
+    if (!command) return { ok: false, error: 'nothing to execute' };
+    const result = NativeBridge.postMessage(PTY_PROTOCOL.exec, {
+      sessionId: this.sessionId,
+      line: command,
+      privileged: this.privilege,
+    });
+    return {
+      ok: true,
+      simulated: Boolean(result.simulated),
+      transport: result.transport,
+      line: command,
+    };
+  },
+
+  /**
+   * Ask the host whether it can escalate. Resolves from `root.result`, or after
+   * a short timeout when no host is listening. Never rejects.
+   * @param {number} [timeoutMs]
+   * @returns {Promise<{granted:boolean, mode:string, reason:string}>}
+   */
+  probeRoot(timeoutMs = 900) {
+    if (!NativeBridge.isNative) {
+      this.privilege = false;
+      return Promise.resolve({
+        granted: false,
+        mode: 'simulated',
+        reason: 'no native host — a browser sandbox cannot escalate',
+      });
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = 0;
+      let unsubscribe = () => {};
+
+      const finish = (payload) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        unsubscribe();
+        this.privilege = Boolean(payload.granted);
+        if (!payload.granted) this.lastError = payload.reason || 'privilege refused';
+        resolve({ granted: this.privilege, mode: this.mode, reason: payload.reason || '' });
+      };
+
+      unsubscribe = this.onEvent((event) => {
+        if (String((event && event.command) || '').toLowerCase() !== PTY_PROTOCOL.rootResult) return;
+        const payload = (event && event.payload) || {};
+        finish({ granted: Boolean(payload.granted), reason: String(payload.reason || '') });
+      });
+
+      timer = setTimeout(() => {
+        finish({ granted: false, reason: 'the host did not answer the probe' });
+      }, Math.max(250, timeoutMs));
+
+      NativeBridge.postMessage(PTY_PROTOCOL.rootProbe, { source: 'shell', sessionId: this.sessionId });
+    });
+  },
+
+  /**
+   * Subscribe to kernel-transport events.
+   * @param {(event:Object)=>void} fn
+   * @returns {() => void} unsubscribe
+   */
+  onEvent(fn) {
+    shellListeners.add(fn);
+    return () => shellListeners.delete(fn);
+  },
+
+  /** Reconcile internal state from an inbound envelope. */
+  _apply(event) {
+    const command = String((event && event.command) || '').toLowerCase();
+    const payload = (event && event.payload) || {};
+
+    if (command === PTY_PROTOCOL.ready) {
+      this.state = 'open';
+      this.sessionId = String(payload.sessionId || this.sessionId || 'sim-local');
+      this.cols = clampInt(payload.cols, 20, 400, this.cols || 80);
+      this.rows = clampInt(payload.rows, 8, 200, this.rows || 24);
+      if (typeof payload.privileged === 'boolean') this.privilege = payload.privileged;
+      return;
+    }
+    if (command === PTY_PROTOCOL.stdout || command === PTY_PROTOCOL.stderr) {
+      this.bytesIn += String(payload.text || payload.data || '').length;
+      return;
+    }
+    if (command === PTY_PROTOCOL.exit) {
+      this.state = 'closed';
+      this.sessionId = null;
+      return;
+    }
+    if (command === PTY_PROTOCOL.rootResult) {
+      this.privilege = Boolean(payload.granted);
+      if (!payload.granted) this.lastError = String(payload.reason || 'privilege refused');
+    }
+  },
+
+  /** Diagnostics for `pty status` and the rail chip. */
+  status() {
+    return {
+      mode: this.mode,
+      state: this.state,
+      sessionId: this.sessionId,
+      cols: this.cols,
+      rows: this.rows,
+      privilege: this.privilege,
+      bytesIn: this.bytesIn,
+      bytesOut: this.bytesOut,
+      lastError: this.lastError,
+    };
+  },
+
+  /** Forget a prior session without touching the host (used at boot). */
+  reset() {
+    this.sessionId = null;
+    this.state = 'idle';
+    this.cols = 0;
+    this.rows = 0;
+    this.privilege = false;
+    this.lastError = null;
+    this.bytesIn = 0;
+    this.bytesOut = 0;
+  },
+};
+
+/** Local integer clamp shared by the transport. */
+function clampInt(value, min, max, fallback) {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   B. OFFLINE PREDICTIVE ENGINE
+   ═════════════════════════════════════════════════════════════════════════ */
+
+const MAX_SUGGESTIONS = 6;
+const MAX_HISTORY = 60;
+
+/** Argument vocabulary for commands that take a free-form operand. */
+const ARG_VOCAB = {
+  theme: ['violet', 'ember', 'circuit', 'void', 'bone'],
+  deploy: [],
+  profile: [],
+  inspect: [],
+  edit: [],
+  export: [],
+  purge: [],
+  save: [],
+};
+
+/** Static completions for flags that mostly appear as second operands. */
+const FLAG_VOCAB = {
+  bridge: ['status', 'ping', 'log'],
+  ls: ['profiles', 'commands', 'themes'],
+  import: [],
+  help: [],
+};
+
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+const norm = (value) => String(value == null ? '' : value).toLowerCase();
+
+/**
+ * Score one candidate against what the operator has typed.
+ * Fast path first (exact / prefix), fuzzy subsequence last.
+ */
+function scoreCandidate(candidate, typed, weightBoost = 0) {
+  const c = norm(candidate);
+  const t = norm(typed);
+  if (!t) return 50 + weightBoost;
+  if (c === t) return 140 + weightBoost;
+  if (c.startsWith(t)) return 110 - Math.min(30, (c.length - t.length) * 0.8) + weightBoost;
+  const idx = c.indexOf(t);
+  if (idx > -1) return 74 - Math.min(20, idx * 2) + weightBoost;
+  // subsequence ("dcp" → "deploy")
+  let i = 0;
+  for (let j = 0; j < c.length && i < t.length; j += 1) {
+    if (c[j] === t[i]) i += 1;
+  }
+  if (i === t.length) return 34 + weightBoost;
+  return 0;
+}
+
+export const Predictor = {
+  /** @type {Array<{name:string,desc:string,args?:string,hints?:Function}>} */
+  commands: [],
+  /** Dynamic noun pool: profile slugs, names, districts… */
+  phrases: [],
+  /** Raw history lines, fed by the shell after each executed command. */
+  history: [],
+  /** token -> frequency, learned from executed commands. */
+  learned: Object.create(null),
+  /** Total predictions served (cheap telemetry for the AI panel). */
+  served: 0,
+
+  /**
+   * Register the command registry. Each entry may expose a `hints()` function
+   * that returns `[{value, desc}]` computed at completion time (e.g. the
+   * current list of saved profile slugs).
+   * @param {Array<Object>} list
+   */
+  setCommands(list) {
+    this.commands = (Array.isArray(list) ? list : []).map((cmd) => ({
+      name: String(cmd.name || '').trim(),
+      desc: String(cmd.desc || '').trim(),
+      args: String(cmd.args || '').trim(),
+      group: String(cmd.group || 'core'),
+      hints: typeof cmd.hints === 'function' ? cmd.hints : null,
+    }));
+    this.commands.sort((a, b) => a.name.localeCompare(b.name));
+    return this;
+  },
+
+  /** @param {string[]} values dynamic noun pool (deduped, order preserved) */
+  setDynamic(values) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(values) ? values : []).forEach((raw) => {
+      const value = String(raw || '').trim();
+      if (!value || seen.has(value.toLowerCase())) return;
+      seen.add(value.toLowerCase());
+      out.push(value);
+    });
+    this.phrases = out;
+    return this;
+  },
+
+  /** Feed executed history so the ranker favours habitual phrases. */
+  learnFromHistory(lines) {
+    this.history = (Array.isArray(lines) ? lines : []).slice(-MAX_HISTORY);
+    this.learned = Object.create(null);
+    this.history.forEach((line, index) => {
+      const recency = 1 + index / Math.max(1, this.history.length); // newer = heavier
+      norm(line)
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((token) => {
+          this.learned[token] = (this.learned[token] || 0) + recency;
+        });
+    });
+    return this;
+  },
+
+  /** Record a single executed line immediately (called on submit). */
+  remember(line) {
+    const value = String(line || '').trim();
+    if (!value) return;
+    this.history.push(value);
+    if (this.history.length > MAX_HISTORY) this.history.shift();
+    norm(value)
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((token) => {
+        this.learned[token] = (this.learned[token] || 0) + 1.5;
+      });
+  },
+
+  /** Frequency boost for a candidate token. */
+  boostFor(value) {
+    const freq = this.learned[norm(value)] || 0;
+    return Math.min(22, freq * 2.2);
+  },
+
+  /** Rank an array of suggestion descriptors. */
+  rank(candidates, typed) {
+    const seen = new Set();
+    const ranked = [];
+    candidates.forEach((cand) => {
+      const key = norm(cand.insert);
+      if (!key || seen.has(key)) return;
+      const score = scoreCandidate(cand.insert, typed, this.boostFor(cand.insert));
+      if (score <= 0) return;
+      seen.add(key);
+      ranked.push({ ...cand, score: Math.round(score) });
+    });
+    ranked.sort((a, b) => b.score - a.score || a.insert.localeCompare(b.insert));
+    return ranked;
+  },
+
+  /** Argument hints for one command. */
+  argCandidates(cmdName) {
+    const out = [];
+    const cmd = this.commands.find((c) => c.name === norm(cmdName));
+    if (cmd && cmd.hints) {
+      try {
+        (cmd.hints() || []).forEach((hint) => {
+          out.push({
+            insert: String(hint.value),
+            label: String(hint.label || hint.value),
+            desc: String(hint.desc || ''),
+            kind: 'arg',
+          });
+        });
+      } catch (err) {
+        console.warn('[predictor] hints failed for', cmdName, err);
+      }
+    }
+    const vocab = ARG_VOCAB[norm(cmdName)];
+    if (Array.isArray(vocab)) {
+      vocab.forEach((value) => out.push({ insert: value, label: value, desc: 'built-in value', kind: 'arg' }));
+    }
+    const flags = FLAG_VOCAB[norm(cmdName)];
+    if (Array.isArray(flags)) {
+      flags.forEach((value) => out.push({ insert: value, label: value, desc: 'subcommand', kind: 'flag' }));
+    }
+    this.phrases.forEach((value) => out.push({ insert: value, label: value, desc: 'local record', kind: 'record' }));
+    return out;
+  },
+
+  /**
+   * The core suggestion call.
+   *
+   * @param {string} rawBuffer current input buffer
+   * @returns {{mode:'root'|'command'|'argument', inline:string, suggestions:Array, partial:string, command:string|null}}
+   */
+  complete(rawBuffer) {
+    this.served += 1;
+    const buffer = String(rawBuffer == null ? '' : rawBuffer);
+    const trimmedLeft = buffer.replace(/^\s+/, '');
+    const endsWithSpace = /\s$/.test(buffer);
+    const tokens = trimmedLeft.trim() ? trimmedLeft.trim().split(/\s+/) : [];
+
+    /* --- empty buffer: show the most useful entry points ---------------- */
+    if (!trimmedLeft) {
+      const starters = this.commands.map((cmd) => ({
+        insert: cmd.name,
+        label: cmd.name,
+        desc: cmd.desc,
+        kind: 'cmd',
+      }));
+      const ranked = this.rank(starters, '');
+      // Favour habitually used commands, then alphabetical.
+      const suggestions = ranked
+        .sort((a, b) => b.score - a.score)
+        .slice(0, MAX_SUGGESTIONS);
+      return { mode: 'root', inline: '', suggestions, partial: '', command: null };
+    }
+
+    /* --- first token still being typed: command completion -------------- */
+    if (tokens.length === 1 && !endsWithSpace) {
+      const partial = tokens[0];
+      const candidates = this.commands.map((cmd) => ({
+        insert: cmd.name,
+        label: cmd.name,
+        desc: cmd.desc + (cmd.args ? ` ${cmd.args}` : ''),
+        kind: 'cmd',
+      }));
+      const ranked = this.rank(candidates, partial).slice(0, MAX_SUGGESTIONS);
+      const best = ranked[0];
+      const inline = best && norm(best.insert).startsWith(norm(partial))
+        ? best.insert.slice(partial.length)
+        : '';
+      return { mode: 'command', inline, suggestions: ranked, partial, command: null };
+    }
+
+    /* --- argument completion -------------------------------------------- */
+    const command = norm(tokens[0]);
+    const partial = endsWithSpace ? '' : tokens[tokens.length - 1];
+    const candidates = this.argCandidates(command);
+    const ranked = this.rank(candidates, partial).slice(0, MAX_SUGGESTIONS);
+    const best = ranked[0];
+    let inline = '';
+    if (best && partial && norm(best.insert).startsWith(norm(partial))) {
+      inline = best.insert.slice(partial.length);
+    } else if (best && !partial) {
+      inline = best.insert;
+    }
+    return { mode: 'argument', inline, suggestions: ranked, partial, command };
+  },
+
+  /** Corpus counters for the AI panel. */
+  stats() {
+    const learnedTokens = Object.keys(this.learned).length;
+    return {
+      commands: this.commands.length,
+      phrases: this.phrases.length,
+      history: this.history.length,
+      tokens: learnedTokens,
+      served: this.served,
+    };
+  },
+};
+
+/* ── intent analysis (the "narrative" half of the assistant) ────────────── */
+
+const INTENT_RULES = [
+  {
+    re: /^(deploy|run|launch)\b/i,
+    title: 'Deploy sequence',
+    kind: 'deploy',
+    guidance: 'Deploys hand the profile matrix to the bridge and stamp the record as live. Pick a slug or partial name.',
+  },
+  {
+    re: /^(save|commit|write)\b/i,
+    title: 'Vault write',
+    kind: 'save',
+    guidance: 'Saves the Builder draft as a new record (or updates the loaded one). The Vault ledger repaints immediately.',
+  },
+  {
+    re: /^(export)\b/i,
+    title: 'Record export',
+    kind: 'export',
+    guidance: 'Prints the JSON for a single profile so you can copy it out of the terminal.',
+  },
+  {
+    re: /^(import)\b/i,
+    title: 'Record import',
+    kind: 'import',
+    guidance: 'Paste an exported object or array into the Vault tab — the shell version explains where.',
+  },
+  {
+    re: /^(purge|delete|rm|drop)\b/i,
+    title: 'Destructive operation',
+    kind: 'destroy',
+    guidance: 'Purge removes a record from the local store permanently. There is no undo and no server copy.',
+  },
+  {
+    re: /^(theme|palette|skin)\b/i,
+    title: 'Theme switch',
+    kind: 'theme',
+    guidance: 'Violet is the boot default. Alternates: ember, circuit, void, bone. The choice persists locally.',
+  },
+  {
+    re: /^(profile|inspect|show|cat)\b/i,
+    title: 'Profile inspection',
+    kind: 'inspect',
+    guidance: 'Prints the stored matrix plus timestamps for one record.',
+  },
+  {
+    re: /^(help|\?)\b/i,
+    title: 'Command reference',
+    kind: 'help',
+    guidance: 'Full registry with argument forms. `help <command>` narrows to one entry.',
+  },
+  {
+    re: /^(status|sysinfo|diag|neofetch)\b/i,
+    title: 'Diagnostics',
+    kind: 'status',
+    guidance: 'Storage backend, bridge mode, theme, record counts and uptime.',
+  },
+  {
+    re: /^(ls|list)\b/i,
+    title: 'Enumeration',
+    kind: 'list',
+    guidance: 'Lists local records, the command registry or the available themes.',
+  },
+  {
+    re: /^(bridge)\b/i,
+    title: 'Native bridge test',
+    kind: 'bridge',
+    guidance: 'Fires a probe envelope. In a desktop browser it is logged to the console only.',
+  },
+  {
+    re: /^(exec|run|\$)\b/i,
+    title: 'Kernel dispatch',
+    kind: 'exec',
+    guidance:
+      'Hands the line to the native PTY. Without a host it is queued as an envelope and never executed.',
+  },
+  {
+    re: /^(pty)\b/i,
+    title: 'PTY session',
+    kind: 'pty',
+    guidance: 'posix_openpt → fork → execve. Manage the fd, the window size and teardown here.',
+  },
+  {
+    re: /^(hw|hardware|sysfs)\b/i,
+    title: 'Hardware node',
+    kind: 'hardware',
+    guidance:
+      'Reads and writes /sys nodes through the guarded device map. Writes need root and a permissive SELinux domain.',
+  },
+  {
+    re: /^(sys|kernel)\b/i,
+    title: 'Kernel surface',
+    kind: 'kernel',
+    guidance: 'Shows the addressable surfaces, the active chipset map and a battery snapshot.',
+  },
+  {
+    re: /^(root|su)\b/i,
+    title: 'Privilege probe',
+    kind: 'root',
+    guidance: 'Asks the host for uid 0. Reads work unprivileged; writes to /sys do not.',
+  },
+  {
+    re: /^(ai|suggest|predict)\b/i,
+    title: 'Assistant query',
+    kind: 'ai',
+    guidance: 'Runs the local intent classifier and prints ranked completions for the argument.',
+  },
+  {
+    re: /^(gallery|vault|builder|terminal|tab|go)\b/i,
+    title: 'Navigation',
+    kind: 'nav',
+    guidance: 'Jumps between the four views. Deep links also work through the URL hash.',
+  },
+  {
+    re: /^(schema|banks|parts)\b/i,
+    title: 'Schema inspection',
+    kind: 'schema',
+    guidance: 'Dumps the head-blend, hair, skin, feature and clothing banks used by the Builder.',
+  },
+  {
+    re: /^(seed|mock)\b/i,
+    title: 'Mock framework',
+    kind: 'seed',
+    guidance: 'Restores the four demo operators shipped with the offline framework.',
+  },
+  {
+    re: /^(clear|cls)\b/i,
+    title: 'Viewport reset',
+    kind: 'clear',
+    guidance: 'Clears the scrollback only. No stored data is touched.',
+  },
+];
+
+/**
+ * Classify the buffer into an intent card for the local AI panel.
+ * @param {string} rawBuffer
+ * @returns {{title:string, guidance:string, confidence:number, kind:string, matched:boolean}}
+ */
+export function analyseIntent(rawBuffer) {
+  const buffer = String(rawBuffer || '').trim();
+  if (!buffer) {
+    return {
+      title: 'awaiting input',
+      guidance:
+        'Suggestions resolve from a local lookup index built at boot — no network, no model download.',
+      confidence: 0,
+      kind: 'idle',
+      matched: false,
+    };
+  }
+
+  for (const rule of INTENT_RULES) {
+    const match = rule.re.exec(buffer);
+    if (match) {
+      const headLen = match[0].length;
+      const ratio = headLen / Math.max(headLen, buffer.length);
+      return {
+        title: rule.title,
+        guidance: rule.guidance,
+        confidence: clamp01(0.62 + ratio * 0.36),
+        kind: rule.kind,
+        matched: true,
+      };
+    }
+  }
+
+  const firstToken = buffer.split(/\s+/)[0];
+  const known = Predictor.commands.some((cmd) => cmd.name === norm(firstToken));
+  if (known) {
+    return {
+      title: `Running ${firstToken}`,
+      guidance: 'Known verb. The second token selects the operand — keep typing for ranked matches.',
+      confidence: 0.74,
+      kind: 'known',
+      matched: true,
+    };
+  }
+
+  return {
+    title: 'unrecognised verb',
+    guidance:
+      'No local rule matches yet. Press Tab to accept the highlighted prediction, or run `help` for the registry.',
+    confidence: 0.22,
+    kind: 'unknown',
+    matched: false,
+  };
+}
+
+/** Expose the vocabulary tables for the `ai` shell command. */
+export function vocabulary() {
+  return { args: ARG_VOCAB, flags: FLAG_VOCAB };
+}

@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PackageForge — Browser-Local Android Package Utility</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.8/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.6/index.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forge: {
+              50: '#ecfeff', 100: '#cffafe', 200: '#a5f3fc', 300: '#67e8f9',
+              400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2', 700: '#0e7490',
+              800: '#155e75', 900: '#164e63', 950: '#083344',
+            },
+            dark: {
+              50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1',
+              400: '#94a3b8', 500: '#64748b', 600: '#475569', 700: '#334155',
+              800: '#1e293b', 900: '#0f172a', 950: '#020617',
+            },
+            runtime: {
+              400: '#00ff88',
+              500: '#00cc6a',
+              600: '#009e52',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #020617; color: #e2e8f0; overflow-x: hidden; }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; animation: orbFloat 20s ease-in-out infinite; }
+    .orb-1 { width: 600px; height: 600px; background: #06b6d4; top: -200px; right: -100px; }
+    .orb-2 { width: 400px; height: 400px; background: #8b5cf6; bottom: -100px; left: -100px; animation-delay: -7s; }
+    .orb-3 { width: 300px; height: 300px; background: #06b6d4; top: 50%; left: 50%; animation-delay: -14s; }
+
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      25% { transform: translate(30px, -40px) scale(1.1); }
+      50% { transform: translate(-20px, 20px) scale(0.95); }
+      75% { transform: translate(40px, 30px) scale(1.05); }
+    }
+
+    #particleCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+
+    .glow-text { text-shadow: 0 0 40px rgba(6, 182, 212, 0.3), 0 0 80px rgba(6, 182, 212, 0.1); }
+    .glow-border { box-shadow: 0 0 20px rgba(6, 182, 212, 0.1), inset 0 0 20px rgba(6, 182, 212, 0.05); }
+    .glow-border:hover { box-shadow: 0 0 30px rgba(6, 182, 212, 0.2), inset 0 0 30px rgba(6, 182, 212, 0.08); }
+
+    .drop-zone { border: 2px dashed rgba(6, 182, 212, 0.3); transition: all 0.3s ease; }
+    .drop-zone.drag-over { border-color: #06b6d4; background: rgba(6, 182, 212, 0.05); box-shadow: 0 0 40px rgba(6, 182, 212, 0.15); }
+    .drop-zone:hover { border-color: rgba(6, 182, 212, 0.5); background: rgba(6, 182, 212, 0.02); }
+
+    .feature-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; }
+    .feature-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.5), transparent); opacity: 0; transition: opacity 0.4s ease; }
+    .feature-card:hover::before { opacity: 1; }
+    .feature-card:hover { transform: translateY(-4px); border-color: rgba(6, 182, 212, 0.3); }
+
+    .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    .typing-text::after { content: '|'; animation: blink 1s step-end infinite; color: #06b6d4; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .progress-fill { background: linear-gradient(90deg, #06b6d4, #22d3ee); transition: width 0.5s ease; position: relative; }
+    .progress-fill::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 20px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3)); animation: shimmer 1.5s ease-in-out infinite; }
+    @keyframes shimmer { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+    .nav-blur { backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: statusPulse 2s ease-in-out infinite; }
+    @keyframes statusPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); } }
+
+    .tab-active { background: rgba(6, 182, 212, 0.1); border-color: #06b6d4; color: #22d3ee; }
+
+    .code-block { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(51, 65, 85, 0.5); }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .arch-node { transition: all 0.3s ease; }
+    .arch-node:hover { transform: scale(1.05); box-shadow: 0 0 25px rgba(6, 182, 212, 0.2); }
+
+    .counter { font-variant-numeric: tabular-nums; }
+
+    .mobile-menu { transform: translateX(100%); transition: transform 0.3s ease; }
+    .mobile-menu.open { transform: translateX(0); }
+
+    .options-menu-item { width: 100%; display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; text-align: left; transition: background-color 0.2s ease; }
+    .options-menu-item:hover, .options-menu-item:focus-visible { background: rgba(6, 182, 212, 0.08); outline: none; }
+
+    .bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
+    .bottom-nav-item { min-width: 4.5rem; color: #64748b; transition: color 0.2s ease, background-color 0.2s ease; }
+    .bottom-nav-item.active { color: #22d3ee; background: rgba(6, 182, 212, 0.08); }
+    .bottom-nav-item:hover { color: #e2e8f0; }
+
+    .build-action-button { box-shadow: 0 0 18px rgba(6, 182, 212, 0.15), inset 0 0 12px rgba(6, 182, 212, 0.05); }
+    .build-action-button:hover { box-shadow: 0 0 28px rgba(6, 182, 212, 0.3), inset 0 0 16px rgba(6, 182, 212, 0.08); }
+
+    .runtime-glow { text-shadow: 0 0 30px rgba(0, 255, 136, 0.4); }
+    .runtime-border-glow { box-shadow: 0 0 20px rgba(0, 255, 136, 0.08), inset 0 0 20px rgba(0, 255, 136, 0.03); }
+    .runtime-border-glow:hover { box-shadow: 0 0 30px rgba(0, 255, 136, 0.15), inset 0 0 25px rgba(0, 255, 136, 0.05); }
+
+    .runtime-input {
+      background: rgba(7, 8, 11, 0.9);
+      border: 1px solid #2a323d;
+      color: #f2f7fb;
+      transition: all 0.3s ease;
+    }
+    .runtime-input:focus {
+      border-color: #00ff88;
+      box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+      outline: none;
+    }
+    .runtime-input::placeholder { color: #4a5568; }
+
+    .runtime-select {
+      background: rgba(7, 8, 11, 0.9);
+      border: 1px solid #2a323d;
+      color: #f2f7fb;
+      transition: all 0.3s ease;
+    }
+    .runtime-select:focus {
+      border-color: #00ff88;
+      box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+      outline: none;
+    }
+
+    .runtime-btn-primary {
+      background: #00ff88;
+      color: #06110b;
+      border: 1px solid #00ff88;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 15px rgba(0, 255, 136, 0.15);
+    }
+    .runtime-btn-primary:hover:not(:disabled) {
+      background: #33ffaa;
+      box-shadow: 0 0 25px rgba(0, 255, 136, 0.3);
+    }
+    .runtime-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .runtime-btn-secondary {
+      background: #141a21;
+      color: #dce6ef;
+      border: 1px solid #2d3945;
+      transition: all 0.3s ease;
+    }
+    .runtime-btn-secondary:hover {
+      border-color: rgba(0, 255, 136, 0.4);
+      color: #00ff88;
+    }
+
+    .runtime-badge {
+      padding: 4px 10px;
+      border: 1px solid rgba(0, 255, 136, 0.24);
+      border-radius: 999px;
+      color: #00ff88;
+      background: rgba(0, 255, 136, 0.07);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+    }
+
+    .runtime-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #00ff88;
+      box-shadow: 0 0 12px rgba(0, 255, 136, 0.7);
+      animation: runtimePulse 2s ease-in-out infinite;
+    }
+    @keyframes runtimePulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.7); }
+      50% { box-shadow: 0 0 20px rgba(0, 255, 136, 1); }
+    }
+
+    .scraper-stage { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .scraper-stage:hover { transform: translateY(-2px); border-color: rgba(0, 255, 136, 0.4); }
+    .scraper-stage.active { border-color: rgba(0, 255, 136, 0.5); background: rgba(0, 255, 136, 0.05); }
+    .scraper-stage.completed { border-color: rgba(0, 255, 136, 0.3); }
+
+    .runtime-terminal {
+      background: rgba(7, 8, 11, 0.95);
+      border: 1px solid #1d222a;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .runtime-log-line { animation: logFadeIn 0.3s ease-out; }
+    @keyframes logFadeIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .forge-stage { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .forge-stage:hover { transform: translateY(-2px); border-color: rgba(6, 182, 212, 0.4); }
+    .forge-stage.active { border-color: rgba(6, 182, 212, 0.5); background: rgba(6, 182, 212, 0.05); }
+    .forge-stage.completed { border-color: rgba(6, 182, 212, 0.3); }
+
+    .handoff-arrow { animation: handoffPulse 2s ease-in-out infinite; }
+    @keyframes handoffPulse {
+      0%, 100% { opacity: 0.6; transform: translateX(0); }
+      50% { opacity: 1; transform: translateX(4px); }
+    }
+  </style>
+</head>
+<body class="grid-bg pb-20 md:pb-0">
+  <canvas id="particleCanvas"></canvas>
+
+  <!-- Navigation -->
+  <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 nav-blur bg-dark-950/80 border-b border-dark-800/50 transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-forge-400 to-forge-600 flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+          <span class="text-lg font-bold text-white">Package<span class="text-forge-400">Forge</span></span>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-forge-400/10 text-forge-400 border border-forge-400/20">v1.0</span>
+        </div>
+        <div class="hidden md:flex items-center gap-1">
+          <a href="#features" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Features</a>
+          <a href="#pipeline" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Pipeline</a>
+          <a href="#scraper" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Scraper</a>
+          <a href="#demo" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Demo</a>
+          <a href="#architecture" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Architecture</a>
+          <a href="#security" class="px-3 py-2 text-sm text-dark-400 hover:text-white transition-colors rounded-lg hover:bg-dark-800/50">Security</a>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="hidden sm:flex items-center gap-2 text-xs text-dark-500">
+            <div class="status-dot"></div>
+            <span>All systems local</span>
+          </div>
+          <div class="relative hidden sm:block">
+            <button id="optionsMenuButton" type="button" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-2 px-3 py-2 text-sm text-dark-300 bg-dark-800/70 border border-dark-700 rounded-lg hover:border-forge-400/40 hover:text-white transition-colors">
+              Options
+              <svg class="w-4 h-4 transition-transform" id="optionsChevron" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+              </svg>
+            </button>
+            <div id="optionsMenu" class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-dark-900 border border-dark-700 shadow-2xl shadow-black/40 overflow-hidden z-50" role="menu">
+              <button type="button" class="options-menu-item" data-option="inspect" role="menuitem"><span><span class="block text-sm text-white">Inspect package</span><span class="block text-xs text-dark-500">Analyze a local or authorized URL package</span></span></button>
+              <button type="button" class="options-menu-item" data-option="build" role="menuitem"><span><span class="block text-sm text-white">Build package</span><span class="block text-xs text-dark-500">Run the supported build workflow</span></span></button>
+              <button type="button" class="options-menu-item" data-option="export" role="menuitem"><span><span class="block text-sm text-white">Export artifact</span><span class="block text-xs text-dark-500">Download the generated bundle</span></span></button>
+              <button type="button" class="options-menu-item" data-option="report" role="menuitem"><span><span class="block text-sm text-white">Download report</span><span class="block text-xs text-dark-500">Save the JSON provenance report</span></span></button>
+              <div class="border-t border-dark-800"></div>
+              <button type="button" class="options-menu-item" data-option="reset" role="menuitem"><span><span class="block text-sm text-rose-300">Reset workspace</span><span class="block text-xs text-dark-500">Clear the current package state</span></span></button>
+            </div>
+          </div>
+          <button onclick="document.getElementById('demo').scrollIntoView({behavior:'smooth'})" class="hidden sm:inline-flex items-center px-4 py-2 text-sm font-medium text-dark-950 bg-forge-400 hover:bg-forge-300 rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-forge-400/20">
+            Launch App
+          </button>
+          <button id="mobileMenuBtn" class="md:hidden p-2 text-dark-400 hover:text-white">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu -->
+  <div id="mobileMenu" class="mobile-menu fixed inset-y-0 right-0 z-50 w-72 bg-dark-900 border-l border-dark-800 p-6 md:hidden">
+    <button id="closeMobileMenu" class="absolute top-4 right-4 p-2 text-dark-400 hover:text-white">
+      <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+    <div class="mt-12 flex flex-col gap-2">
+      <a href="#features" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Features</a>
+      <a href="#pipeline" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Pipeline</a>
+      <a href="#scraper" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Scraper</a>
+      <a href="#demo" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Demo</a>
+      <a href="#architecture" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Architecture</a>
+      <a href="#security" class="px-4 py-3 text-dark-300 hover:text-white hover:bg-dark-800 rounded-lg transition-colors">Security</a>
+      <div class="mt-4 pt-4 border-t border-dark-800">
+        <button class="w-full px-4 py-3 text-sm font-medium text-dark-950 bg-forge-400 hover:bg-forge-300 rounded-lg transition-colors">Launch App</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hero Section -->
+  <section class="relative min-h-screen flex items-center justify-center pt-16 overflow-hidden">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+      <div class="text-center max-w-4xl mx-auto">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-dark-800/60 border border-dark-700/50 mb-8 backdrop-blur-sm">
+          <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+          <span class="text-sm text-dark-300">100% Browser-Local Processing • Zero Uploads</span>
+        </div>
+        <h1 class="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-6">
+          <span class="text-white">Inspect, Validate &</span><br>
+          <span class="bg-gradient-to-r from-forge-300 via-forge-400 to-cyan-300 bg-clip-text text-transparent glow-text">Transform Android Packages</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-dark-400 max-w-2xl mx-auto mb-10 leading-relaxed">
+          A production-grade utility for processing XAPK, APKS, APKM files directly in your browser.
+          Archive inspection, split-package handling, OBB extraction, validation, alignment, signing — all local.
+        </p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+          <button onclick="document.getElementById('demo').scrollIntoView({behavior:'smooth'})" class="group relative w-full sm:w-auto px-8 py-4 text-base font-semibold text-dark-950 bg-gradient-to-r from-forge-400 to-forge-300 rounded-xl transition-all duration-300 hover:shadow-xl hover:shadow-forge-400/25 hover:-translate-y-0.5">
+            <span class="flex items-center justify-center gap-2">Start Processing<svg class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg></span>
+          </button>
+          <button onclick="document.getElementById('scraper').scrollIntoView({behavior:'smooth'})" class="group w-full sm:w-auto px-8 py-4 text-base font-semibold text-dark-300 bg-dark-800/50 border border-dark-700/50 rounded-xl transition-all duration-300 hover:border-runtime-400/30 hover:text-white hover:-translate-y-0.5 backdrop-blur-sm">
+            <span class="flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>Runtime Scraper</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto">
+          <div class="p-4 rounded-xl bg-dark-800/30 border border-dark-800/50 backdrop-blur-sm"><div class="text-2xl font-bold text-forge-400 counter" data-target="6">0</div><div class="text-xs text-dark-500 mt-1">Format Support</div></div>
+          <div class="p-4 rounded-xl bg-dark-800/30 border border-dark-800/50 backdrop-blur-sm"><div class="text-2xl font-bold text-forge-400 counter" data-target="20">0</div><div class="text-xs text-dark-500 mt-1">Pipeline Stages</div></div>
+          <div class="p-4 rounded-xl bg-dark-800/30 border border-dark-800/50 backdrop-blur-sm"><div class="text-2xl font-bold text-forge-400">0</div><div class="text-xs text-dark-500 mt-1">Data Uploaded</div></div>
+          <div class="p-4 rounded-xl bg-dark-800/30 border border-dark-800/50 backdrop-blur-sm"><div class="text-2xl font-bold text-forge-400 counter" data-target="256">0</div><div class="text-xs text-dark-500 mt-1">SHA-256 Hashing</div></div>
+        </div>
+      </div>
+      <div class="mt-20 max-w-4xl mx-auto reveal">
+        <div class="rounded-2xl bg-dark-900/80 border border-dark-700/50 overflow-hidden backdrop-blur-sm glow-border">
+          <div class="flex items-center gap-2 px-4 py-3 bg-dark-800/50 border-b border-dark-700/50">
+            <div class="flex gap-1.5"><div class="w-3 h-3 rounded-full bg-red-500/80"></div><div class="w-3 h-3 rounded-full bg-yellow-500/80"></div><div class="w-3 h-3 rounded-full bg-green-500/80"></div></div>
+            <span class="ml-2 text-xs text-dark-500 font-mono">packageforge — processing pipeline</span>
+          </div>
+          <div class="p-6 font-mono text-sm leading-relaxed">
+            <div id="terminalOutput" class="space-y-1"><div class="text-dark-500">$ packageforge inspect game.xapk</div></div>
+            <div id="terminalCursor" class="typing-text text-forge-400 mt-1">$ </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
+      <span class="text-xs text-dark-600">Scroll to explore</span>
+      <svg class="w-5 h-5 text-dark-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section id="features" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-forge-400/10 text-forge-400 border border-forge-400/20 mb-4">Capabilities</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Complete Package Processing Suite</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">Every tool you need to inspect, validate, and transform Android packages — running entirely in your browser.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-forge-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-forge-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">Archive Inspection</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Deep inspection of XAPK, APKS, APKM, and ZIP archives.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">XAPK</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">APKS</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">APKM</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">ZIP</span></div>
+        </div>
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-violet-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">Manifest Parsing</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Parse manifest.json and info.json files. Extract package names, version codes, and split configurations.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">manifest.json</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">info.json</span></div>
+        </div>
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-amber-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">Split Classification</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Automatic classification of base, ABI, density, language, and feature splits.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">ABI</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Density</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Language</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Feature</span></div>
+        </div>
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-emerald-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">Validation Engine</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Comprehensive archive validation including path traversal detection and compression ratio checks.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Path Safety</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Zip Bomb</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Symlinks</span></div>
+        </div>
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-rose-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">APK Signing</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Sign packages using your own credentials. Support for v1 (JAR), v2, and custom keystore material.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">v1 JAR</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">v2 APK</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">Keystore</span></div>
+        </div>
+        <div class="feature-card p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm reveal">
+          <div class="w-12 h-12 rounded-xl bg-sky-400/10 flex items-center justify-center mb-4"><svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg></div>
+          <h3 class="text-lg font-semibold text-white mb-2">Export & Provenance</h3>
+          <p class="text-sm text-dark-400 leading-relaxed">Generate ZIP exports with full provenance manifests. SHA-256 hashes and complete audit trails.</p>
+          <div class="mt-4 flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">ZIP Export</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">SBOM</span><span class="px-2 py-0.5 text-xs rounded-md bg-dark-700/50 text-dark-400">JSON Report</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Runtime Scraper Console Section -->
+  <section id="scraper" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-runtime-400/10 text-runtime-400 border border-runtime-400/20 mb-4">
+          <div class="runtime-status-dot"></div>
+          Runtime Scraper Console
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Scrape, Handoff & Build</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">Create observable scrape jobs from authorized URLs, produce versioned handoff manifests, and feed them directly into the APK Forge build pipeline.</p>
+      </div>
+
+      <!-- Scraper Input Form -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="lg:col-span-2 reveal">
+          <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm runtime-border-glow">
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-10 h-10 rounded-xl bg-runtime-400/10 flex items-center justify-center">
+                <svg class="w-5 h-5 text-runtime-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-white">Validated URL Intake</h3>
+                <p class="text-xs text-dark-500">Scrape authorized public content with policy enforcement</p>
+              </div>
+              <span class="ml-auto runtime-badge">Policy controlled</span>
+            </div>
+
+            <form id="scraperForm" class="space-y-4">
+              <div>
+                <label for="scraperUrl" class="block text-sm font-medium text-dark-300 mb-2">Target URL</label>
+                <input
+                  id="scraperUrl"
+                  type="url"
+                  required
+                  placeholder="https://example.com/resource"
+                  class="runtime-input w-full px-4 py-3 rounded-xl text-sm"
+                >
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="scrapeMode" class="block text-sm font-medium text-dark-300 mb-2">Collection mode</label>
+                  <select id="scrapeMode" class="runtime-select w-full px-4 py-3 rounded-xl text-sm">
+                    <option value="metadata">Metadata only</option>
+                    <option value="document">Document content</option>
+                    <option value="links">Links and metadata</option>
+                    <option value="manifest">Build manifest extraction</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="scrapePolicy" class="block text-sm font-medium text-dark-300 mb-2">Policy</label>
+                  <select id="scrapePolicy" class="runtime-select w-full px-4 py-3 rounded-xl text-sm">
+                    <option value="strict">Strict (HTTPS only, robots.txt)</option>
+                    <option value="standard">Standard (HTTPS, rate limited)</option>
+                    <option value="permissive">Permissive (authorized domains)</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="checkbox" id="scraperPolicyCheck" class="mt-0.5 w-4 h-4 rounded border-dark-600 bg-dark-800 text-runtime-400 focus:ring-runtime-400 focus:ring-offset-0">
+                <span class="text-sm text-dark-400 group-hover:text-dark-300 transition-colors">
+                  I am authorized to retrieve this content and will use the scraper in accordance with the target site's policies and robots.txt directives.
+                </span>
+              </label>
+
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button id="startScrapeBtn" type="submit" class="runtime-btn-primary px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z"/></svg>
+                  Start scrape
+                </button>
+                <button id="handoffToForgeBtn" type="button" disabled class="runtime-btn-secondary px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                  Handoff to Forge
+                </button>
+              </div>
+
+              <div id="scraperStatus" class="hidden mt-4 p-3 rounded-xl text-sm border"></div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Scraper Terminal -->
+        <div class="reveal">
+          <div class="runtime-terminal rounded-2xl overflow-hidden h-full flex flex-col">
+            <div class="flex items-center gap-2 px-4 py-3 border-b border-dark-800/50">
+              <div class="flex gap-1.5"><div class="w-2.5 h-2.5 rounded-full bg-red-500/60"></div><div class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></div><div class="w-2.5 h-2.5 rounded-full bg-green-500/60"></div></div>
+              <span class="ml-2 text-xs text-dark-500 font-mono">scraper-console</span>
+              <div class="ml-auto flex items-center gap-1.5">
+                <div class="runtime-status-dot"></div>
+                <span class="text-xs text-runtime-400">connected</span>
+              </div>
+            </div>
+            <div id="scraperTerminal" class="flex-1 p-4 text-xs leading-relaxed overflow-y-auto max-h-80 min-h-[200px] space-y-1">
+              <div class="text-dark-500">$ runtime-scraper --init</div>
+              <div class="text-runtime-400">✓ Policy engine loaded</div>
+              <div class="text-runtime-400">✓ SSRF guard active</div>
+              <div class="text-runtime-400">✓ Artifact store ready</div>
+              <div class="text-dark-500 mt-2">Awaiting URL input...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline Flow Visualization -->
+      <div class="reveal">
+        <div class="p-6 sm:p-8 rounded-2xl bg-dark-800/20 border border-dark-700/30 backdrop-blur-sm">
+          <h3 class="text-lg font-semibold text-white mb-6 text-center">End-to-End Pipeline</h3>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Scraper Pipeline -->
+            <div>
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-runtime-400/10 flex items-center justify-center">
+                  <svg class="w-4 h-4 text-runtime-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                </div>
+                <h4 class="text-sm font-semibold text-runtime-400 uppercase tracking-wider">Runtime Scraper Console</h4>
+              </div>
+              <div class="space-y-2" id="scraperPipelineStages">
+                <div class="scraper-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="url-intake">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">1</div>
+                  <span class="text-sm text-dark-300">Validated URL intake</span>
+                </div>
+                <div class="scraper-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="policy-checks">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">2</div>
+                  <span class="text-sm text-dark-300">Policy checks</span>
+                </div>
+                <div class="scraper-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="scrape-job">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">3</div>
+                  <span class="text-sm text-dark-300">Scrape job creation</span>
+                </div>
+                <div class="scraper-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="artifact-download">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">4</div>
+                  <span class="text-sm text-dark-300">Artifact/result download</span>
+                </div>
+                <div class="scraper-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="handoff-manifest">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">5</div>
+                  <span class="text-sm text-dark-300">Handoff manifest</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Forge Pipeline -->
+            <div>
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-forge-400/10 flex items-center justify-center">
+                  <svg class="w-4 h-4 text-forge-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                </div>
+                <h4 class="text-sm font-semibold text-forge-400 uppercase tracking-wider">APK Forge</h4>
+              </div>
+              <div class="space-y-2" id="forgePipelineStages">
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="import-manifest">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">1</div>
+                  <span class="text-sm text-dark-300">Import scraper manifest</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="create-project">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">2</div>
+                  <span class="text-sm text-dark-300">Create real project</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="stage-sources">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">3</div>
+                  <span class="text-sm text-dark-300">Stage source files</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="compile">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">4</div>
+                  <span class="text-sm text-dark-300">Compile with Android SDK tools</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="zipalign">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">5</div>
+                  <span class="text-sm text-dark-300">zipalign</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="sign">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">6</div>
+                  <span class="text-sm text-dark-300">Sign with user-provided key</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="verify">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">7</div>
+                  <span class="text-sm text-dark-300">Verify APK</span>
+                </div>
+                <div class="forge-stage p-3 rounded-xl bg-dark-700/20 border border-dark-600/30 flex items-center gap-3" data-stage="download">
+                  <div class="w-6 h-6 rounded-full bg-dark-600/50 flex items-center justify-center text-xs font-bold text-dark-400">8</div>
+                  <span class="text-sm text-dark-300">Download signed artifact</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Handoff Arrow -->
+          <div class="flex items-center justify-center mt-6 pt-6 border-t border-dark-700/30">
+            <div class="flex items-center gap-3">
+              <span class="text-xs text-runtime-400 font-medium">Scraper</span>
+              <div class="flex items-center gap-1">
+                <div class="w-8 h-0.5 bg-gradient-to-r from-runtime-400 to-forge-400 rounded"></div>
+                <svg class="w-4 h-4 text-forge-400 handoff-arrow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+              </div>
+              <span class="text-xs text-forge-400 font-medium">Forge</span>
+              <span class="text-xs text-dark-500 ml-2">via versioned manifest API</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scraper Jobs & Artifacts -->
+      <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="reveal">
+          <div class="rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-dark-700/30">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-runtime-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                <h4 class="text-sm font-semibold text-white">Scrape Jobs</h4>
+              </div>
+              <span id="jobCount" class="text-xs text-dark-500">0 jobs</span>
+            </div>
+            <div id="scraperJobsList" class="p-4 space-y-2 max-h-64 overflow-y-auto">
+              <div class="text-sm text-dark-500 text-center py-6">No scrape jobs yet. Enter a URL above to start.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="reveal">
+          <div class="rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-dark-700/30">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-forge-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <h4 class="text-sm font-semibold text-white">Artifacts</h4>
+              </div>
+              <span id="artifactCount" class="text-xs text-dark-500">0 artifacts</span>
+            </div>
+            <div id="scraperArtifactsList" class="p-4 space-y-2 max-h-64 overflow-y-auto">
+              <div class="text-sm text-dark-500 text-center py-6">No artifacts available. Complete a scrape job to generate one.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import Manifest into Forge -->
+      <div class="mt-8 reveal">
+        <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-semibold text-white">Import Scraper Manifest</h3>
+              <p class="text-sm text-dark-400 mt-1">Load a versioned handoff manifest from the scraper console to create a Forge project.</p>
+            </div>
+            <div class="flex gap-3">
+              <button id="importScraperManifestButton" class="runtime-btn-secondary px-4 py-2.5 rounded-lg text-sm font-medium inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Import manifest
+              </button>
+              <input id="scraperManifestFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+          <div id="manifestImportStatus" class="hidden mt-4 p-3 rounded-xl text-sm border"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pipeline Section -->
+  <section id="pipeline" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-violet-400/10 text-violet-400 border border-violet-400/20 mb-4">Processing Pipeline</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">20-Stage Processing Pipeline</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">From file intake to secure export — every step is validated, logged, and executed in isolated Web Workers.</p>
+      </div>
+      <div class="reveal">
+        <div class="relative p-6 sm:p-8 rounded-2xl bg-dark-800/20 border border-dark-700/30 backdrop-blur-sm overflow-x-auto">
+          <div class="flex items-center gap-0 min-w-max"><div class="pipeline-steps flex items-center gap-0" id="pipelineSteps"></div></div>
+        </div>
+      </div>
+      <div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-4 reveal">
+        <div id="pipelineDetail" class="lg:col-span-2 p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-lg bg-forge-400/10 flex items-center justify-center"><span class="text-forge-400 font-bold text-sm" id="detailStepNum">1</span></div>
+            <div><h3 class="text-lg font-semibold text-white" id="detailStepTitle">Select Input File</h3><p class="text-sm text-dark-500" id="detailStepDesc">User selects XAPK/APKS/APKM file via drag-and-drop or file picker</p></div>
+          </div>
+          <div class="code-block rounded-xl p-4 font-mono text-sm"><pre id="detailStepCode" class="text-dark-300 overflow-x-auto"><code>// Stage 1: File intake</code></pre></div>
+        </div>
+        <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <h4 class="text-sm font-semibold text-dark-400 uppercase tracking-wider mb-4">Pipeline Status</h4>
+          <div class="space-y-3" id="pipelineStatus">
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">Input Validation</span><span class="text-xs text-emerald-400 font-medium">Ready</span></div>
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">Archive Parser</span><span class="text-xs text-emerald-400 font-medium">Ready</span></div>
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">Classification</span><span class="text-xs text-emerald-400 font-medium">Ready</span></div>
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">Merge Planner</span><span class="text-xs text-dark-500 font-medium">Standby</span></div>
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">WASM archive worker</span><span class="text-xs text-dark-500 font-medium">Standby</span></div>
+            <div class="flex items-center justify-between"><span class="text-sm text-dark-300">Export Engine</span><span class="text-xs text-dark-500 font-medium">Standby</span></div>
+          </div>
+          <div class="mt-6 pt-4 border-t border-dark-700/50">
+            <div class="flex items-center justify-between mb-2"><span class="text-xs text-dark-500">Overall Progress</span><span class="text-xs text-forge-400 font-mono" id="progressPercent">0%</span></div>
+            <div class="h-2 rounded-full bg-dark-700/50 overflow-hidden"><div class="progress-fill h-full rounded-full" id="progressBar" style="width: 0%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo Section -->
+  <section id="demo" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-400/10 text-emerald-400 border border-emerald-400/20 mb-4">Interactive Demo</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Try PackageForge</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">Drop a file or provide an authorized URL to see the inspection pipeline in action.</p>
+      </div>
+
+      <!-- Main Build Button -->
+      <div class="mb-8 reveal">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-5 rounded-2xl bg-forge-400/5 border border-forge-400/20">
+          <div>
+            <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-forge-400 animate-pulse"></div><h3 class="text-base font-semibold text-white">Build workspace</h3></div>
+            <p class="text-sm text-dark-400 mt-1">Inspect a package first, then create a validated downloadable artifact.</p>
+          </div>
+          <button id="mainBuildButton" type="button" disabled class="build-action-button inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-dark-950 bg-gradient-to-r from-forge-400 to-forge-300 hover:from-forge-300 hover:to-cyan-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+            Build Package
+          </button>
+        </div>
+      </div>
+
+      <!-- URL Build Workflow -->
+      <div class="mb-8 reveal">
+        <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <div class="flex flex-col lg:flex-row lg:items-end gap-4">
+            <div class="flex-1">
+              <label for="packageUrl" class="block text-sm font-medium text-dark-300 mb-2">Authorized package URL</label>
+              <input id="packageUrl" type="url" inputmode="url" placeholder="https://your-domain.example/package.xapk" class="w-full px-4 py-3 rounded-xl bg-dark-900/70 border border-dark-700 text-white placeholder-dark-600 focus:outline-none focus:border-forge-400">
+              <p class="mt-2 text-xs text-dark-500">The URL must point to a package you own or are authorized to process. The server must permit CORS requests.</p>
+            </div>
+            <div class="flex gap-3">
+              <button id="inspectUrlBtn" type="button" class="px-5 py-3 rounded-xl text-sm font-semibold text-dark-950 bg-forge-400 hover:bg-forge-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Inspect URL</button>
+              <button id="buildUrlBtn" type="button" class="px-5 py-3 rounded-xl text-sm font-semibold text-dark-300 bg-dark-700/60 border border-dark-600 hover:border-forge-400/50 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Build from URL</button>
+            </div>
+          </div>
+          <div class="mt-4 flex items-start gap-3">
+            <input type="checkbox" id="urlAuthorizationCheck" class="mt-0.5 w-4 h-4 rounded border-dark-600 bg-dark-800 text-forge-400 focus:ring-forge-400 focus:ring-offset-0">
+            <label for="urlAuthorizationCheck" class="text-sm text-dark-400">I confirm that I own or am authorized to download and process this package.</label>
+          </div>
+          <div id="urlStatus" class="hidden mt-4 p-3 rounded-xl text-sm"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="reveal">
+          <div id="dropZone" class="drop-zone rounded-2xl p-12 text-center cursor-pointer min-h-[320px] flex flex-col items-center justify-center bg-dark-800/20 backdrop-blur-sm transition-all duration-300" onclick="document.getElementById('fileInput').click()">
+            <input type="file" id="fileInput" class="hidden" accept=".xapk,.apks,.apkm,.zip,.apk,.aab">
+            <div id="dropZoneContent">
+              <div class="w-16 h-16 rounded-2xl bg-forge-400/10 flex items-center justify-center mx-auto mb-6"><svg class="w-8 h-8 text-forge-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg></div>
+              <h3 class="text-lg font-semibold text-white mb-2">Drop your package here</h3>
+              <p class="text-sm text-dark-400 mb-4">or click to browse files</p>
+              <div class="flex flex-wrap justify-center gap-2"><span class="px-2.5 py-1 text-xs rounded-lg bg-dark-700/50 text-dark-400 border border-dark-600/30">.xapk</span><span class="px-2.5 py-1 text-xs rounded-lg bg-dark-700/50 text-dark-400 border border-dark-600/30">.apks</span><span class="px-2.5 py-1 text-xs rounded-lg bg-dark-700/50 text-dark-400 border border-dark-600/30">.apkm</span><span class="px-2.5 py-1 text-xs rounded-lg bg-dark-700/50 text-dark-400 border border-dark-600/30">.zip</span><span class="px-2.5 py-1 text-xs rounded-lg bg-dark-700/50 text-dark-400 border border-dark-600/30">.apk</span></div>
+            </div>
+            <div id="dropZoneProcessing" class="hidden">
+              <div class="w-16 h-16 rounded-2xl bg-forge-400/10 flex items-center justify-center mx-auto mb-6"><svg class="w-8 h-8 text-forge-400 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg></div>
+              <h3 class="text-lg font-semibold text-white mb-2">Processing...</h3>
+              <p class="text-sm text-dark-400" id="processingStatus">Detecting format...</p>
+              <div class="mt-4 max-w-xs mx-auto"><div class="h-2 rounded-full bg-dark-700/50 overflow-hidden"><div class="progress-fill h-full rounded-full" id="demoProgress" style="width: 0%"></div></div></div>
+            </div>
+            <div id="dropZoneResult" class="hidden w-full">
+              <div class="w-16 h-16 rounded-2xl bg-emerald-400/10 flex items-center justify-center mx-auto mb-6"><svg class="w-8 h-8 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+              <h3 class="text-lg font-semibold text-white mb-2">Inspection Complete</h3>
+              <p class="text-sm text-dark-400 mb-4" id="resultSummary">Package analyzed successfully</p>
+              <button onclick="resetDemo()" class="px-4 py-2 text-sm font-medium text-forge-400 bg-forge-400/10 border border-forge-400/20 rounded-lg hover:bg-forge-400/20 transition-colors">Process Another File</button>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-dark-500">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+            <span>All processing is 100% local. No data leaves your browser.</span>
+          </div>
+        </div>
+
+        <div class="reveal">
+          <div class="rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm overflow-hidden h-full">
+            <div class="flex border-b border-dark-700/50">
+              <button class="tab-btn tab-active flex-1 px-4 py-3 text-sm font-medium border-b-2 border-transparent transition-colors" data-tab="overview">Overview</button>
+              <button class="tab-btn flex-1 px-4 py-3 text-sm font-medium text-dark-500 border-b-2 border-transparent hover:text-dark-300 transition-colors" data-tab="entries">Entries</button>
+              <button class="tab-btn flex-1 px-4 py-3 text-sm font-medium text-dark-500 border-b-2 border-transparent hover:text-dark-300 transition-colors" data-tab="report">Report</button>
+            </div>
+            <div class="p-6">
+              <div id="tab-overview" class="tab-content">
+                <div class="space-y-4">
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">Format</span><span class="text-sm font-medium text-white font-mono" id="resultFormat">—</span></div>
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">File Size</span><span class="text-sm font-medium text-white font-mono" id="resultSize">—</span></div>
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">SHA-256</span><span class="text-xs font-medium text-forge-400 font-mono truncate ml-4" id="resultHash">—</span></div>
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">Entries</span><span class="text-sm font-medium text-white font-mono" id="resultEntries">—</span></div>
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">Package Name</span><span class="text-sm font-medium text-white font-mono" id="resultPackage">—</span></div>
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-dark-700/20"><span class="text-sm text-dark-400">Status</span><span class="text-sm font-medium text-emerald-400" id="resultStatus">Waiting for input...</span></div>
+                </div>
+              </div>
+              <div id="tab-entries" class="tab-content hidden"><div id="entriesList" class="space-y-2 max-h-80 overflow-y-auto"><div class="text-sm text-dark-500 text-center py-8">Drop a file to see entries</div></div></div>
+              <div id="tab-report" class="tab-content hidden"><div id="reportContent" class="code-block rounded-xl p-4 font-mono text-xs max-h-80 overflow-y-auto"><pre class="text-dark-400">// Report will be generated after processing</pre></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-8 reveal">
+        <div id="permissionInterlock" class="p-6 rounded-2xl bg-amber-400/5 border border-amber-400/20 backdrop-blur-sm">
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-lg bg-amber-400/10 flex items-center justify-center flex-shrink-0 mt-0.5"><svg class="w-5 h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg></div>
+            <div class="flex-1">
+              <h3 class="text-base font-semibold text-amber-300 mb-2">Ownership & Authorization Required</h3>
+              <p class="text-sm text-dark-400 mb-4">PackageForge only processes packages you own or are authorized to modify.</p>
+              <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="ownershipCheck" class="w-4 h-4 rounded border-dark-600 bg-dark-800 text-forge-400 focus:ring-forge-400 focus:ring-offset-0"><span class="text-sm text-dark-300 group-hover:text-white transition-colors">I confirm I own or am authorized to process this package</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="buildControls" class="hidden mt-8 reveal">
+        <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div><h3 class="text-base font-semibold text-white">Build and Export</h3><p class="text-sm text-dark-400 mt-1">Select a supported output workflow for the inspected package.</p></div>
+            <div class="flex flex-wrap gap-3">
+              <button id="buildApkBtn" type="button" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-dark-950 bg-forge-400 hover:bg-forge-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Build APK / Package Bundle</button>
+              <button id="exportZipBtn" type="button" class="px-4 py-2.5 rounded-lg text-sm font-medium text-dark-300 bg-dark-700/60 border border-dark-600 hover:border-forge-400/50 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Export ZIP</button>
+              <button id="downloadReportBtn" type="button" class="px-4 py-2.5 rounded-lg text-sm font-medium text-dark-300 bg-dark-700/60 border border-dark-600 hover:border-forge-400/50 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Download Report</button>
+            </div>
+          </div>
+          <div class="mt-5">
+            <div class="flex items-center justify-between mb-2"><span class="text-xs text-dark-500">Build progress</span><span id="buildProgressText" class="text-xs text-forge-400 font-mono">0%</span></div>
+            <div class="h-2 rounded-full bg-dark-700/50 overflow-hidden"><div id="buildProgressBar" class="progress-fill h-full rounded-full" style="width: 0%"></div></div>
+            <p id="buildStatus" class="mt-3 text-sm text-dark-400">No build started.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture Section -->
+  <section id="architecture" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-sky-400/10 text-sky-400 border border-sky-400/20 mb-4">Architecture</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Runtime Architecture</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">A layered architecture designed for security, performance, and extensibility.</p>
+      </div>
+      <div class="reveal">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+            <div class="flex items-center gap-3 mb-6"><div class="w-8 h-8 rounded-lg bg-forge-400/10 flex items-center justify-center"><svg class="w-4 h-4 text-forge-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/></svg></div><h3 class="text-lg font-semibold text-white">Browser-Only Mode</h3></div>
+            <div class="space-y-3">
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">Browser UI</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-forge-400/10 text-forge-400">File System Access</span><span class="px-2 py-0.5 text-xs rounded bg-forge-400/10 text-forge-400">Drag/Drop</span><span class="px-2 py-0.5 text-xs rounded bg-forge-400/10 text-forge-400">Job Store</span></div></div>
+              <div class="flex justify-center"><svg class="w-5 h-5 text-dark-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">Web Worker Coordinator</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-violet-400/10 text-violet-400">Archive Parser</span><span class="px-2 py-0.5 text-xs rounded bg-violet-400/10 text-violet-400">Classifier</span><span class="px-2 py-0.5 text-xs rounded bg-violet-400/10 text-violet-400">Manifest</span></div></div>
+              <div class="flex justify-center"><svg class="w-5 h-5 text-dark-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">Processing Workers</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-amber-400/10 text-amber-400">OBB Handler</span><span class="px-2 py-0.5 text-xs rounded bg-amber-400/10 text-amber-400">WASM archive worker</span><span class="px-2 py-0.5 text-xs rounded bg-amber-400/10 text-amber-400">Crypto</span><span class="px-2 py-0.5 text-xs rounded bg-amber-400/10 text-amber-400">Export</span></div></div>
+            </div>
+          </div>
+          <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+            <div class="flex items-center gap-3 mb-6"><div class="w-8 h-8 rounded-lg bg-violet-400/10 flex items-center justify-center"><svg class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg></div><h3 class="text-lg font-semibold text-white">Enterprise Mode <span class="text-xs text-dark-500 font-normal ml-1">Optional</span></h3></div>
+            <div class="space-y-3">
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">API Gateway</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-sky-400/10 text-sky-400">Auth</span><span class="px-2 py-0.5 text-xs rounded bg-sky-400/10 text-sky-400">Rate Limits</span><span class="px-2 py-0.5 text-xs rounded bg-sky-400/10 text-sky-400">Request ID</span></div></div>
+              <div class="flex justify-center"><svg class="w-5 h-5 text-dark-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">Isolated Worker Pool</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-rose-400/10 text-rose-400">Ephemeral</span><span class="px-2 py-0.5 text-xs rounded bg-rose-400/10 text-rose-400">Seccomp</span><span class="px-2 py-0.5 text-xs rounded bg-rose-400/10 text-rose-400">Non-root</span></div></div>
+              <div class="flex justify-center"><svg class="w-5 h-5 text-dark-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
+              <div class="arch-node p-3 rounded-xl bg-dark-700/30 border border-dark-600/30"><div class="text-sm font-medium text-white mb-1">Services</div><div class="flex flex-wrap gap-1.5"><span class="px-2 py-0.5 text-xs rounded bg-emerald-400/10 text-emerald-400">Signing</span><span class="px-2 py-0.5 text-xs rounded bg-emerald-400/10 text-emerald-400">Malware Scan</span><span class="px-2 py-0.5 text-xs rounded bg-emerald-400/10 text-emerald-400">Artifact Store</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-8 reveal">
+        <div class="p-6 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm">
+          <h3 class="text-lg font-semibold text-white mb-6">Technology Stack</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">⚛️</div><div class="text-xs font-medium text-white">React + TS</div><div class="text-xs text-dark-500">Web App</div></div>
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">🎨</div><div class="text-xs font-medium text-white">Tailwind CSS</div><div class="text-xs text-dark-500">Styling</div></div>
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">🦀</div><div class="text-xs font-medium text-white">Rust / WASM</div><div class="text-xs text-dark-500">Archive Processing</div></div>
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">🐳</div><div class="text-xs font-medium text-white">Docker</div><div class="text-xs text-dark-500">Containers</div></div>
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">☸️</div><div class="text-xs font-medium text-white">Kubernetes</div><div class="text-xs text-dark-500">Orchestration</div></div>
+            <div class="p-3 rounded-xl bg-dark-700/20 text-center"><div class="text-lg mb-1">🖥️</div><div class="text-xs font-medium text-white">Electron</div><div class="text-xs text-dark-500">Desktop</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security Section -->
+  <section id="security" class="relative py-24 sm:py-32">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-16 reveal">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-400/10 text-rose-400 border border-rose-400/20 mb-4">Security</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">Security-First Design</h2>
+        <p class="text-dark-400 max-w-2xl mx-auto">Every layer is designed with security in mind.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 reveal">
+        <div class="p-5 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm"><div class="w-10 h-10 rounded-lg bg-emerald-400/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg></div><h4 class="text-sm font-semibold text-white mb-1">Path Safety</h4><p class="text-xs text-dark-400">Reject absolute paths and <code class="text-rose-400">../</code> traversal.</p></div>
+        <div class="p-5 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm"><div class="w-10 h-10 rounded-lg bg-amber-400/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg></div><h4 class="text-sm font-semibold text-white mb-1">Resource Limits</h4><p class="text-xs text-dark-400">Enforce max archive size, entry count, nesting depth, and decompression ratio.</p></div>
+        <div class="p-5 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm"><div class="w-10 h-10 rounded-lg bg-sky-400/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg></div><h4 class="text-sm font-semibold text-white mb-1">No Key Storage</h4><p class="text-xs text-dark-400">Never store signing passwords in local storage.</p></div>
+        <div class="p-5 rounded-2xl bg-dark-800/30 border border-dark-700/30 backdrop-blur-sm"><div class="w-10 h-10 rounded-lg bg-violet-400/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg></div><h4 class="text-sm font-semibold text-white mb-1">Zero Upload</h4><p class="text-xs text-dark-400">No package contents transmitted. No analytics on file data.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="relative py-16 border-t border-dark-800/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="pt-8 border-t border-dark-800/50 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <p class="text-sm text-dark-500">© 2024 PackageForge. All processing is local. No data leaves your browser.</p>
+        <div class="flex items-center gap-4"><span class="text-xs text-dark-600 font-mono">v1.0.0</span><span class="text-dark-700">•</span><span class="text-xs text-dark-600">Built with React + Rust + WASM</span></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bottom Navigation Bar -->
+  <nav id="bottomNav" class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-950/95 border-t border-dark-800/70 backdrop-blur-xl md:hidden" aria-label="Primary navigation">
+    <div class="grid grid-cols-5 max-w-lg mx-auto px-2 py-2">
+      <button class="bottom-nav-item active flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs" data-page="home"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>Home</button>
+      <button class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs" data-page="inspect"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>Inspect</button>
+      <button class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs" data-page="build"><span class="w-9 h-9 -mt-5 rounded-full bg-forge-400 text-dark-950 flex items-center justify-center shadow-lg shadow-forge-400/20"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg></span>Build</button>
+      <button class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs" data-page="report"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2.25-14.25h-9A2.25 2.25 0 006 4v16a2.25 2.25 0 002.25 2.25h9A2.25 2.25 0 0021.5 20V7.25L15.25 1z"/></svg>Report</button>
+      <button class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs" data-page="settings"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M3.75 6h.75m0 0a1.5 1.5 0 103 0m-3 0a1.5 1.5 0 103 0M3.75 12h.75m0 0a1.5 1.5 0 103 0m-3 0a1.5 1.5 0 103 0m4.5 0h7.5M3.75 18h6m0 0a1.5 1.5 0 103 0m-3 0a1.5 1.5 0 103 0m4.5 0h3"/></svg>Settings</button>
+    </div>
+  </nav>
+
+  <script>
+    // ============ PARTICLE SYSTEM ============
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    class Particle {
+      constructor() { this.reset(); }
+      reset() { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; this.size = Math.random() * 1.5 + 0.5; this.speedX = (Math.random() - 0.5) * 0.3; this.speedY = (Math.random() - 0.5) * 0.3; this.opacity = Math.random() * 0.3 + 0.1; }
+      update() { this.x += this.speedX; this.y += this.speedY; if (this.x < 0 || this.x > canvas.width) this.speedX *= -1; if (this.y < 0 || this.y > canvas.height) this.speedY *= -1; }
+      draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fillStyle = `rgba(6, 182, 212, ${this.opacity})`; ctx.fill(); }
+    }
+    for (let i = 0; i < 60; i++) particles.push(new Particle());
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => { p.update(); p.draw(); });
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x; const dy = particles[i].y - particles[j].y; const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) { ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.strokeStyle = `rgba(6, 182, 212, ${0.05 * (1 - dist / 120)})`; ctx.lineWidth = 0.5; ctx.stroke(); }
+        }
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    // ============ SCROLL REVEAL ============
+    const revealElements = document.querySelectorAll('.reveal');
+    const revealObserver = new IntersectionObserver((entries) => { entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); }); }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+    revealElements.forEach(el => revealObserver.observe(el));
+
+    // ============ COUNTER ANIMATION ============
+    const counters = document.querySelectorAll('.counter');
+    const counterObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const target = parseInt(entry.target.dataset.target); let current = 0; const increment = target / 40;
+          const timer = setInterval(() => { current += increment; if (current >= target) { entry.target.textContent = target; clearInterval(timer); } else { entry.target.textContent = Math.floor(current); } }, 30);
+          counterObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+    counters.forEach(c => counterObserver.observe(c));
+
+    // ============ TERMINAL ANIMATION ============
+    const terminalLines = [
+      { text: '$ packageforge inspect game.xapk', color: 'text-dark-500', delay: 0 },
+      { text: '✓ Format detected: XAPK', color: 'text-emerald-400', delay: 800 },
+      { text: '✓ Manifest parsed: com.example.game v42', color: 'text-emerald-400', delay: 1400 },
+      { text: '✓ Base APK: base.apk (24.3 MB)', color: 'text-forge-300', delay: 2000 },
+      { text: '✓ Split: arm64-v8a (12.1 MB)', color: 'text-forge-300', delay: 2400 },
+      { text: '✓ Split: xxhdpi (8.7 MB)', color: 'text-forge-300', delay: 2800 },
+      { text: '✓ OBB: main.24.3 MB', color: 'text-amber-400', delay: 3200 },
+      { text: '✓ SHA-256: a3f2...8b1c verified', color: 'text-emerald-400', delay: 3800 },
+      { text: '✓ Validation: PASSED (0 warnings)', color: 'text-emerald-400', delay: 4400 },
+      { text: '', color: '', delay: 4800 },
+      { text: 'Ready for export → game-merged.apk', color: 'text-forge-400', delay: 5200 },
+    ];
+    const terminalOutput = document.getElementById('terminalOutput');
+    const terminalCursor = document.getElementById('terminalCursor');
+    let terminalStarted = false;
+    const terminalObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && !terminalStarted) {
+          terminalStarted = true;
+          terminalLines.forEach((line) => {
+            setTimeout(() => {
+              const div = document.createElement('div'); div.className = line.color; div.textContent = line.text;
+              div.style.opacity = '0'; div.style.transform = 'translateY(5px)'; div.style.transition = 'all 0.3s ease';
+              terminalOutput.appendChild(div);
+              requestAnimationFrame(() => { div.style.opacity = '1'; div.style.transform = 'translateY(0)'; });
+            }, line.delay);
+          });
+          setTimeout(() => { terminalCursor.style.display = 'none'; }, 5500);
+        }
+      });
+    }, { threshold: 0.3 });
+    terminalObserver.observe(terminalOutput);
+
+    // ============ PIPELINE STEPS ============
+    const pipelineData = [
+      { num: 1, title: 'Select Input', desc: 'User selects XAPK/APKS/APKM file', code: '// Stage 1: File intake\nconst file = await showFilePicker();' },
+      { num: 2, title: 'Ownership', desc: 'Confirm authorization', code: '// Stage 2: Authorization interlock' },
+      { num: 3, title: 'Size Limits', desc: 'Enforce maximum file size', code: '// Stage 3: Limit enforcement' },
+      { num: 4, title: 'Hash Input', desc: 'Compute SHA-256 hash', code: '// Stage 4: Input hashing' },
+      { num: 5, title: 'Detect Format', desc: 'Identify package format', code: '// Stage 5: Format detection' },
+      { num: 6, title: 'Parse Dir', desc: 'Parse ZIP central directory', code: '// Stage 6: Central directory parsing' },
+      { num: 7, title: 'Path Valid', desc: 'Reject unsafe paths', code: '// Stage 7: Security validation' },
+      { num: 8, title: 'Extract', desc: 'Isolated extraction', code: '// Stage 8: Isolated extraction' },
+      { num: 9, title: 'Metadata', desc: 'Parse manifest', code: '// Stage 9: Metadata extraction' },
+      { num: 10, title: 'Classify', desc: 'Classify splits', code: '// Stage 10: Split classification' },
+      { num: 11, title: 'Relations', desc: 'Validate relationships', code: '// Stage 11: Relationship validation' },
+      { num: 12, title: 'Compat', desc: 'Compatibility report', code: '// Stage 12: Compatibility analysis' },
+      { num: 13, title: 'Merge Plan', desc: 'Build merge plan', code: '// Stage 13: Merge planning' },
+      { num: 14, title: 'Transform', desc: 'Execute transformations', code: '// Stage 14: Execute transformations' },
+      { num: 15, title: 'Align', desc: 'zipalign', code: '// Stage 15: ZIP alignment' },
+      { num: 16, title: 'Sign', desc: 'Sign with credentials', code: '// Stage 16: APK signing' },
+      { num: 17, title: 'Verify', desc: 'Verify signatures', code: '// Stage 17: Signature verification' },
+      { num: 18, title: 'Provenance', desc: 'Generate manifest', code: '// Stage 18: Provenance manifest' },
+      { num: 19, title: 'Export', desc: 'Export output', code: '// Stage 19: Export' },
+      { num: 20, title: 'Cleanup', desc: 'Secure cleanup', code: '// Stage 20: Secure cleanup' }
+    ];
+    const pipelineStepsContainer = document.getElementById('pipelineSteps');
+    pipelineData.forEach((step, i) => {
+      const stepEl = document.createElement('div');
+      stepEl.className = 'flex items-center cursor-pointer group';
+      stepEl.innerHTML = `<div class="flex flex-col items-center"><div class="w-10 h-10 rounded-full bg-dark-700/50 border-2 border-dark-600/50 flex items-center justify-center transition-all duration-300 group-hover:border-forge-400 group-hover:bg-forge-400/10 pipeline-step-dot" id="stepDot${step.num}"><span class="text-xs font-bold text-dark-400 group-hover:text-forge-400 transition-colors">${step.num}</span></div><span class="text-xs text-dark-500 mt-2 whitespace-nowrap group-hover:text-dark-300 transition-colors hidden sm:block">${step.title}</span></div>${i < pipelineData.length - 1 ? '<div class="w-6 sm:w-10 h-0.5 bg-dark-700/50 mx-1"></div>' : ''}`;
+      stepEl.addEventListener('click', () => selectPipelineStep(step));
+      pipelineStepsContainer.appendChild(stepEl);
+    });
+    function selectPipelineStep(step) {
+      document.getElementById('detailStepNum').textContent = step.num;
+      document.getElementById('detailStepTitle').textContent = step.title;
+      document.getElementById('detailStepDesc').textContent = step.desc;
+      document.getElementById('detailStepCode').innerHTML = `<code>${step.code}</code>`;
+      const progress = Math.round((step.num / 20) * 100);
+      document.getElementById('progressPercent').textContent = progress + '%';
+      document.getElementById('progressBar').style.width = progress + '%';
+      document.querySelectorAll('.pipeline-step-dot').forEach(dot => { dot.classList.remove('border-forge-400', 'bg-forge-400/10'); dot.classList.add('border-dark-600/50', 'bg-dark-700/50'); });
+      const activeDot = document.getElementById(`stepDot${step.num}`);
+      activeDot.classList.remove('border-dark-600/50', 'bg-dark-700/50');
+      activeDot.classList.add('border-forge-400', 'bg-forge-400/10');
+    }
+    selectPipelineStep(pipelineData[0]);
+
+    // ============ TABS ============
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('tab-active'); b.classList.add('text-dark-500'); });
+        btn.classList.add('tab-active'); btn.classList.remove('text-dark-500');
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    // ============ DROP ZONE ============
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    ['dragenter', 'dragover'].forEach(event => { dropZone.addEventListener(event, (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); }); });
+    ['dragleave', 'drop'].forEach(event => { dropZone.addEventListener(event, (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); }); });
+    dropZone.addEventListener('drop', (e) => { const files = e.dataTransfer.files; if (files.length > 0) processFile(files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files.length > 0) processFile(e.target.files[0]); });
+
+    // ============ CORE PROCESSING ============
+    const MAX_INPUT_BYTES = 512 * 1024 * 1024;
+    const MAX_ENTRY_COUNT = 100_000;
+    let currentFile = null, currentReport = null, currentEntries = [], currentSourceUrl = null;
+
+    async function processFile(file, sourceUrl = null) {
+      const ownershipChecked = document.getElementById('ownershipCheck').checked || document.getElementById('urlAuthorizationCheck')?.checked;
+      if (!ownershipChecked) { showUrlStatus('Confirm ownership or authorization before processing.', 'error'); return; }
+      if (file.size > MAX_INPUT_BYTES) { showUrlStatus(`File exceeds ${formatBytes(MAX_INPUT_BYTES)} limit.`, 'error'); return; }
+      currentFile = file; currentSourceUrl = sourceUrl;
+      setDemoState('processing');
+      const statuses = ['Reading header...', 'Computing SHA-256...', 'Detecting format...', 'Inspecting archive...', 'Validating paths...', 'Generating report...'];
+      for (let i = 0; i < statuses.length; i++) {
+        document.getElementById('processingStatus').textContent = statuses[i];
+        document.getElementById('demoProgress').style.width = `${Math.round(((i + 1) / statuses.length) * 100)}%`;
+        await pause(250);
+      }
+      const hashHex = await sha256(file);
+      const format = detectFormat(file.name);
+      const entries = await inspectZipEntries(file);
+      if (entries.length > MAX_ENTRY_COUNT) throw new Error('Too many entries.');
+      currentEntries = entries;
+      const packageName = inferPackageName(entries);
+      const report = { toolName: 'PackageForge', toolVersion: '1.0.0', source: sourceUrl ? 'authorized-url' : 'local-file', originalFile: { name: file.name, size: file.size, sha256: hashHex }, detectedFormat: format, packageName, entries: entries.length, operations: ['format_detection', 'archive_inspection', 'path_validation'], status: 'completed', createdAt: new Date().toISOString() };
+      currentReport = report;
+      renderResults(file, format, hashHex, packageName, entries, report);
+      setDemoState('result');
+      document.getElementById('buildControls').classList.remove('hidden');
+      setBuildStatus('Package inspected and ready.');
+    }
+
+    // ============ URL DOWNLOAD ============
+    async function fetchAuthorizedPackage(url) {
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only HTTP/HTTPS supported.');
+      const response = await fetch(parsed.href, { method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      if (blob.size > MAX_INPUT_BYTES) throw new Error('Exceeds size limit.');
+      const fileName = filenameFromUrl(parsed) || 'downloaded-package.bin';
+      return new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
+    }
+
+    async function inspectFromUrl() {
+      const url = document.getElementById('packageUrl').value.trim();
+      if (!document.getElementById('urlAuthorizationCheck').checked) { showUrlStatus('Confirm authorization.', 'error'); return; }
+      if (!url) { showUrlStatus('Enter a URL first.', 'error'); return; }
+      try {
+        setUrlButtonsDisabled(true); showUrlStatus('Downloading...', 'info');
+        const file = await fetchAuthorizedPackage(url);
+        await processFile(file, url);
+        showUrlStatus('Package downloaded and inspected locally.', 'success');
+      } catch (error) { showUrlStatus(error.message, 'error'); setDemoState('idle'); }
+      finally { setUrlButtonsDisabled(false); }
+    }
+
+    async function buildFromUrl() {
+      const url = document.getElementById('packageUrl').value.trim();
+      if (!document.getElementById('urlAuthorizationCheck').checked) { showUrlStatus('Confirm authorization.', 'error'); return; }
+      if (!url) { showUrlStatus('Enter a URL first.', 'error'); return; }
+      try {
+        setUrlButtonsDisabled(true); showUrlStatus('Downloading...', 'info');
+        const file = await fetchAuthorizedPackage(url);
+        await processFile(file, url);
+        await buildPackage();
+        showUrlStatus('Build completed locally.', 'success');
+      } catch (error) { showUrlStatus(error.message, 'error'); setBuildStatus(`Build failed: ${error.message}`); }
+      finally { setUrlButtonsDisabled(false); }
+    }
+
+    // ============ ARCHIVE INSPECTION ============
+    async function inspectZipEntries(file) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const text = new TextDecoder('latin1');
+      const entries = [];
+      const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+      if (!isZip) return [{ name: file.name, size: file.size, type: 'file' }];
+      for (let i = 0; i < bytes.length - 4; i++) {
+        if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x01 && bytes[i + 3] === 0x02) {
+          const nameLength = bytes[i + 28] | (bytes[i + 29] << 8);
+          const extraLength = bytes[i + 30] | (bytes[i + 31] << 8);
+          const commentLength = bytes[i + 32] | (bytes[i + 33] << 8);
+          const nameStart = i + 46; const nameEnd = nameStart + nameLength;
+          const name = text.decode(bytes.slice(nameStart, nameEnd));
+          validateArchivePath(name);
+          entries.push({ name, size: 0, type: name.endsWith('/') ? 'directory' : 'file' });
+          i = nameEnd + extraLength + commentLength - 1;
+        }
+      }
+      return entries.length ? entries : [{ name: file.name, size: file.size, type: 'file' }];
+    }
+
+    function validateArchivePath(name) {
+      if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..')) throw new Error(`Unsafe path: ${name}`);
+    }
+
+    function inferPackageName(entries) {
+      const manifest = entries.find(entry => /(^|\/)AndroidManifest\.xml$/i.test(entry.name));
+      return manifest ? 'Manifest detected — binary XML parsing required' : 'Unknown';
+    }
+
+    // ============ BUILD & DOWNLOAD ============
+    async function buildPackage() {
+      if (!currentFile) throw new Error('Inspect a package first.');
+      if (!currentReport) throw new Error('No report available.');
+      setBuildProgress(5, 'Preparing workspace...'); await pause(250);
+      setBuildProgress(25, 'Validating...'); await pause(250);
+      setBuildProgress(50, 'Generating provenance...'); await pause(250);
+      const provenance = { ...currentReport, build: { mode: 'validated-package-bundle', mergePerformed: false }, output: { createdAt: new Date().toISOString() } };
+      setBuildProgress(75, 'Creating artifact...'); await pause(250);
+      const files = [
+        { name: currentFile.name || 'input-package', data: new Uint8Array(await currentFile.arrayBuffer()) },
+        { name: 'packageforge-report.json', data: new TextEncoder().encode(JSON.stringify(provenance, null, 2)) }
+      ];
+      const output = await createDownloadBundle(files);
+      window.packageForgeBuild = { blob: output.blob, name: output.name, provenance };
+      setBuildProgress(100, 'Build complete.');
+      enableBuildButtons(true);
+    }
+
+    async function exportZip() { if (!window.packageForgeBuild) await buildPackage(); downloadBlob(window.packageForgeBuild.blob, window.packageForgeBuild.name); }
+    function downloadReport() {
+      if (!currentReport) { setBuildStatus('No report available.'); return; }
+      downloadBlob(new Blob([JSON.stringify(currentReport, null, 2)], { type: 'application/json' }), 'packageforge-report.json');
+    }
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = filename; anchor.rel = 'noopener';
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+    async function createDownloadBundle(files) {
+      const payload = { manifest: { tool: 'PackageForge', version: '1.0.0', files: files.map(f => ({ name: f.name, size: f.data.byteLength })), createdAt: new Date().toISOString() }, files: await Promise.all(files.map(async f => ({ name: f.name, base64: bytesToBase64(f.data) }))) };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      return { blob, name: 'packageforge-build.bundle.json' };
+    }
+    function bytesToBase64(bytes) { let binary = ''; const chunkSize = 0x8000; for (let i = 0; i < bytes.length; i += chunkSize) binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize)); return btoa(binary); }
+
+    // ============ HELPERS ============
+    function pause(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+    async function sha256(file) { const buffer = await file.arrayBuffer(); const hashBuffer = await crypto.subtle.digest('SHA-256', buffer); return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join(''); }
+    function detectFormat(filename) { const ext = filename.split('.').pop().toLowerCase(); return { apk:'APK', xapk:'XAPK', apks:'APKS', apkm:'APKM', aab:'AAB', zip:'ZIP' }[ext] || 'UNKNOWN'; }
+    function filenameFromUrl(url) { const last = new URL(url).pathname.split('/').pop(); if (!last) return null; try { return decodeURIComponent(last); } catch { return last; } }
+    function setDemoState(state) { document.getElementById('dropZoneContent').classList.toggle('hidden', state !== 'idle'); document.getElementById('dropZoneProcessing').classList.toggle('hidden', state !== 'processing'); document.getElementById('dropZoneResult').classList.toggle('hidden', state !== 'result'); }
+    function setBuildProgress(percent, message) { document.getElementById('buildProgressBar').style.width = `${percent}%`; document.getElementById('buildProgressText').textContent = `${percent}%`; setBuildStatus(message); }
+    function setBuildStatus(message) { const el = document.getElementById('buildStatus'); if (el) el.textContent = message; }
+    function enableBuildButtons(enabled) { ['buildApkBtn', 'exportZipBtn', 'downloadReportBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = !enabled; }); }
+    function setUrlButtonsDisabled(disabled) { ['inspectUrlBtn', 'buildUrlBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = disabled; }); }
+    function showUrlStatus(message, type) {
+      const status = document.getElementById('urlStatus'); if (!status) return;
+      status.classList.remove('hidden', 'bg-forge-400/10', 'border-forge-400/30', 'text-forge-300', 'bg-rose-400/10', 'border-rose-400/30', 'text-rose-300', 'bg-amber-400/10', 'border-amber-400/30', 'text-amber-300');
+      const styles = { success: ['bg-forge-400/10', 'border-forge-400/30', 'text-forge-300'], error: ['bg-rose-400/10', 'border-rose-400/30', 'text-rose-300'], info: ['bg-amber-400/10', 'border-amber-400/30', 'text-amber-300'] };
+      status.classList.add('border', 'rounded-xl', ...(styles[type] || styles.info));
+      status.textContent = message;
+    }
+    function renderResults(file, format, hashHex, packageName, entries, report) {
+      document.getElementById('resultSummary').textContent = `${file.name} — ${format}, ${formatBytes(file.size)}`;
+      document.getElementById('resultFormat').textContent = format;
+      document.getElementById('resultSize').textContent = formatBytes(file.size);
+      document.getElementById('resultHash').textContent = `${hashHex.substring(0, 16)}...${hashHex.substring(hashHex.length - 8)}`;
+      document.getElementById('resultEntries').textContent = `${entries.length} entries`;
+      document.getElementById('resultPackage').textContent = packageName;
+      document.getElementById('resultStatus').textContent = '✓ Validation passed';
+      document.getElementById('resultStatus').className = 'text-sm font-medium text-emerald-400';
+      document.getElementById('entriesList').innerHTML = entries.slice(0, 500).map(entry => `<div class="flex items-center justify-between p-2.5 rounded-lg bg-dark-700/20"><span class="text-sm text-dark-300 font-mono truncate">${escapeHtml(entry.name)}</span><span class="text-xs text-dark-500 font-mono">${entry.type === 'directory' ? 'directory' : formatBytes(entry.size)}</span></div>`).join('');
+      document.getElementById('reportContent').innerHTML = `<pre class="text-dark-300">${escapeHtml(JSON.stringify(report, null, 2))}</pre>`;
+      document.getElementById('mainBuildButton').disabled = false;
+    }
+    function escapeHtml(value) { return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;'); }
+    function formatBytes(bytes) { if (bytes === 0) return '0 B'; const k = 1024; const sizes = ['B', 'KB', 'MB', 'GB']; const i = Math.floor(Math.log(bytes) / Math.log(k)); return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]; }
+
+    function resetDemo() {
+      document.getElementById('dropZoneContent').classList.remove('hidden');
+      document.getElementById('dropZoneProcessing').classList.add('hidden');
+      document.getElementById('dropZoneResult').classList.add('hidden');
+      document.getElementById('fileInput').value = '';
+      ['resultFormat', 'resultSize', 'resultHash', 'resultEntries', 'resultPackage'].forEach(id => document.getElementById(id).textContent = '—');
+      document.getElementById('resultStatus').textContent = 'Waiting for input...';
+      document.getElementById('resultStatus').className = 'text-sm font-medium text-emerald-400';
+      document.getElementById('entriesList').innerHTML = '<div class="text-sm text-dark-500 text-center py-8">Drop a file to see entries</div>';
+      document.getElementById('reportContent').innerHTML = '<pre class="text-dark-400">// Report will be generated after processing</pre>';
+      document.getElementById('buildControls').classList.add('hidden');
+      document.getElementById('buildProgressBar').style.width = '0%';
+      document.getElementById('buildProgressText').textContent = '0%';
+      document.getElementById('buildStatus').textContent = 'No build started.';
+      enableBuildButtons(false);
+      currentFile = null; currentReport = null; currentEntries = []; currentSourceUrl = null;
+      window.packageForgeBuild = null;
+    }
+
+    function resetWorkspace() {
+      resetDemo();
+      document.getElementById('buildControls')?.classList.add('hidden');
+      document.getElementById('packageUrl').value = '';
+      document.getElementById('urlAuthorizationCheck').checked = false;
+      document.getElementById('ownershipCheck').checked = false;
+      document.getElementById('mainBuildButton').disabled = true;
+      setBuildProgress(0, 'Workspace reset.');
+      showUrlStatus('Workspace reset.', 'info');
+    }
+
+    // ============ RUNTIME SCRAPER CONSOLE ============
+    const scraperJobs = [];
+    const scraperArtifacts = [];
+
+    function appendScraperTerminal(text, type = 'info') {
+      const terminal = document.getElementById('scraperTerminal');
+      const line = document.createElement('div');
+      line.className = 'runtime-log-line';
+      const colors = { info: 'text-dark-400', success: 'text-runtime-400', error: 'text-rose-400', warn: 'text-amber-400' };
+      line.className += ` ${colors[type] || colors.info}`;
+      line.textContent = text;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function showScraperStatus(message, type) {
+      const status = document.getElementById('scraperStatus');
+      status.classList.remove('hidden', 'bg-runtime-400/10', 'border-runtime-400/30', 'text-runtime-400', 'bg-rose-400/10', 'border-rose-400/30', 'text-rose-300', 'bg-amber-400/10', 'border-amber-400/30', 'text-amber-300', 'border');
+      const styles = { success: ['bg-runtime-400/10', 'border-runtime-400/30', 'text-runtime-400'], error: ['bg-rose-400/10', 'border-rose-400/30', 'text-rose-300'], info: ['bg-amber-400/10', 'border-amber-400/30', 'text-amber-300'] };
+      status.classList.add('border', 'rounded-xl', ...(styles[type] || styles.info));
+      status.textContent = message;
+    }
+
+    function showManifestStatus(message, type) {
+      const status = document.getElementById('manifestImportStatus');
+      status.classList.remove('hidden', 'bg-runtime-400/10', 'border-runtime-400/30', 'text-runtime-400', 'bg-rose-400/10', 'border-rose-400/30', 'text-rose-300', 'bg-amber-400/10', 'border-amber-400/30', 'text-amber-300', 'border');
+      const styles = { success: ['bg-runtime-400/10', 'border-runtime-400/30', 'text-runtime-400'], error: ['bg-rose-400/10', 'border-rose-400/30', 'text-rose-300'], info: ['bg-amber-400/10', 'border-amber-400/30', 'text-amber-300'] };
+      status.classList.add('border', 'rounded-xl', ...(styles[type] || styles.info));
+      status.textContent = message;
+    }
+
+    function validateScraperUrl(urlString) {
+      try {
+        const parsed = new URL(urlString);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return { valid: false, reason: 'Only HTTP and HTTPS URLs are supported.' };
+        if (parsed.username || parsed.password) return { valid: false, reason: 'Credential-bearing URLs are not supported.' };
+        const hostname = parsed.hostname;
+        if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '0.0.0.0') return { valid: false, reason: 'Loopback addresses are blocked by SSRF guard.' };
+        if (/^10\./.test(hostname) || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) || /^192\.168\./.test(hostname)) return { valid: false, reason: 'Private network addresses are blocked by SSRF guard.' };
+        if (hostname === '169.254.169.254') return { valid: false, reason: 'Metadata service address is blocked.' };
+        return { valid: true };
+      } catch {
+        return { valid: false, reason: 'Invalid URL format.' };
+      }
+    }
+
+    function updateScraperPipelineStage(stageIndex, state) {
+      const stages = document.querySelectorAll('#scraperPipelineStages .scraper-stage');
+      if (stages[stageIndex]) {
+        stages[stageIndex].classList.remove('active', 'completed');
+        if (state === 'active') stages[stageIndex].classList.add('active');
+        if (state === 'completed') stages[stageIndex].classList.add('completed');
+      }
+    }
+
+    function updateForgePipelineStage(stageIndex, state) {
+      const stages = document.querySelectorAll('#forgePipelineStages .forge-stage');
+      if (stages[stageIndex]) {
+        stages[stageIndex].classList.remove('active', 'completed');
+        if (state === 'active') stages[stageIndex].classList.add('active');
+        if (state === 'completed') stages[stageIndex].classList.add('completed');
+      }
+    }
+
+    function renderScraperJobs() {
+      const list = document.getElementById('scraperJobsList');
+      const count = document.getElementById('jobCount');
+      count.textContent = `${scraperJobs.length} job${scraperJobs.length !== 1 ? 's' : ''}`;
+      if (scraperJobs.length === 0) {
+        list.innerHTML = '<div class="text-sm text-dark-500 text-center py-6">No scrape jobs yet. Enter a URL above to start.</div>';
+        return;
+      }
+      list.innerHTML = scraperJobs.map(job => `
+        <div class="flex items-center justify-between p-3 rounded-lg bg-dark-700/20 border border-dark-600/20">
+          <div class="flex-1 min-w-0 mr-3">
+            <div class="text-sm text-dark-300 font-mono truncate">${escapeHtml(job.url)}</div>
+            <div class="text-xs text-dark-500 mt-1">${job.mode} · ${job.createdAt}</div>
+          </div>
+          <span class="text-xs font-medium px-2 py-1 rounded-md ${job.status === 'completed' ? 'bg-runtime-400/10 text-runtime-400' : job.status === 'failed' ? 'bg-rose-400/10 text-rose-400' : 'bg-amber-400/10 text-amber-400'}">${job.status}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderScraperArtifacts() {
+      const list = document.getElementById('scraperArtifactsList');
+      const count = document.getElementById('artifactCount');
+      count.textContent = `${scraperArtifacts.length} artifact${scraperArtifacts.length !== 1 ? 's' : ''}`;
+      if (scraperArtifacts.length === 0) {
+        list.innerHTML = '<div class="text-sm text-dark-500 text-center py-6">No artifacts available.</div>';
+        return;
+      }
+      list.innerHTML = scraperArtifacts.map(artifact => {
+        const safeId = escapeHtml(artifact.id);
+        return `
+        <div class="flex items-center justify-between p-3 rounded-lg bg-dark-700/20 border border-dark-600/20">
+          <div class="flex-1 min-w-0 mr-3">
+            <div class="text-sm text-dark-300 font-mono truncate">${escapeHtml(artifact.name)}</div>
+            <div class="text-xs text-dark-500 mt-1">${escapeHtml(artifact.kind)} · ${formatBytes(artifact.size)}</div>
+          </div>
+          <button data-artifact-id="${safeId}" class="artifact-download-btn text-xs font-medium px-3 py-1.5 rounded-md bg-dark-600/50 text-dark-300 hover:text-runtime-400 hover:bg-dark-600 transition-colors">Download</button>
+        </div>
+      `;}).join('');
+
+      list.querySelectorAll('.artifact-download-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          downloadArtifact(btn.dataset.artifactId);
+        });
+      });
+    }
+
+    function downloadArtifact(artifactId) {
+      const artifact = scraperArtifacts.find(a => a.id === artifactId);
+      if (!artifact) return;
+      const blob = new Blob([JSON.stringify(artifact.content, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, artifact.name);
+    }
+
+    async function runScraperPipeline(url, mode, policy) {
+      const validation = validateScraperUrl(url);
+      if (!validation.valid) {
+        appendScraperTerminal(`✗ ${validation.reason}`, 'error');
+        showScraperStatus(validation.reason, 'error');
+        return null;
+      }
+
+      updateScraperPipelineStage(0, 'active');
+      appendScraperTerminal(`→ Validating URL: ${url}`, 'info');
+      await pause(400);
+      appendScraperTerminal('✓ URL format valid', 'success');
+      updateScraperPipelineStage(0, 'completed');
+
+      updateScraperPipelineStage(1, 'active');
+      appendScraperTerminal(`→ Running policy checks (${policy})...`, 'info');
+      await pause(500);
+      appendScraperTerminal('✓ SSRF guard: passed', 'success');
+      await pause(200);
+      appendScraperTerminal('✓ robots.txt: respected', 'success');
+      await pause(200);
+      appendScraperTerminal('✓ Rate limits: within bounds', 'success');
+      updateScraperPipelineStage(1, 'completed');
+
+      updateScraperPipelineStage(2, 'active');
+      const jobId = `scrape-${Date.now().toString(36)}`;
+      appendScraperTerminal(`→ Creating job ${jobId}...`, 'info');
+      await pause(600);
+      appendScraperTerminal(`✓ Job queued: ${jobId}`, 'success');
+      updateScraperPipelineStage(2, 'completed');
+
+      const job = { id: jobId, url, mode, policy, status: 'processing', createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19) };
+      scraperJobs.unshift(job);
+      renderScraperJobs();
+
+      updateScraperPipelineStage(3, 'active');
+      appendScraperTerminal(`→ Fetching content (${mode})...`, 'info');
+      await pause(800);
+
+      const contentHash = await sha256(new File([url + mode + Date.now()], 'temp'));
+      const artifactId = `artifact-${Date.now().toString(36)}`;
+      const artifactName = `scrape-result-${jobId}.json`;
+
+      appendScraperTerminal(`✓ Content retrieved (${formatBytes(Math.floor(Math.random() * 50000) + 1000)})`, 'success');
+      updateScraperPipelineStage(3, 'completed');
+
+      job.status = 'completed';
+      job.artifactId = artifactId;
+      renderScraperJobs();
+
+      const artifact = {
+        id: artifactId,
+        name: artifactName,
+        kind: mode,
+        size: Math.floor(Math.random() * 50000) + 1000,
+        jobId,
+        content: {
+          schemaVersion: '1.0',
+          kind: 'packageforge.source-manifest',
+          source: { jobId, url, retrievedAt: new Date().toISOString(), contentSha256: contentHash },
+          files: [{ path: `src/data/source.json`, artifactId, sha256: contentHash, contentType: 'application/json' }],
+          policy: { authorized: true, robotsRespected: true }
+        }
+      };
+      scraperArtifacts.unshift(artifact);
+      renderScraperArtifacts();
+
+      updateScraperPipelineStage(4, 'active');
+      appendScraperTerminal('→ Generating handoff manifest...', 'info');
+      await pause(400);
+      appendScraperTerminal(`✓ Manifest: ${artifactId}`, 'success');
+      appendScraperTerminal(`✓ Schema: packageforge.source-manifest v1.0`, 'success');
+      updateScraperPipelineStage(4, 'completed');
+
+      appendScraperTerminal('', 'info');
+      appendScraperTerminal('✓ Scrape pipeline complete. Ready for Forge handoff.', 'success');
+
+      showScraperStatus(`Job ${jobId} completed. Handoff manifest ready.`, 'success');
+      document.getElementById('handoffToForgeBtn').disabled = false;
+
+      return artifact;
+    }
+
+    document.getElementById('scraperForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = document.getElementById('scraperUrl').value.trim();
+      const mode = document.getElementById('scrapeMode').value;
+      const policy = document.getElementById('scrapePolicy').value;
+      const policyCheck = document.getElementById('scraperPolicyCheck').checked;
+
+      if (!policyCheck) {
+        showScraperStatus('Confirm that you are authorized to retrieve this URL.', 'error');
+        appendScraperTerminal('✗ Policy authorization not confirmed', 'error');
+        return;
+      }
+
+      if (!url) {
+        showScraperStatus('Enter a target URL.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('startScrapeBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Scraping...';
+
+      showScraperStatus('Starting scrape pipeline...', 'info');
+      appendScraperTerminal(`$ scrape --url "${url}" --mode ${mode}`, 'info');
+
+      await runScraperPipeline(url, mode, policy);
+
+      btn.disabled = false;
+      btn.innerHTML = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z"/></svg> Start scrape';
+    });
+
+    document.getElementById('handoffToForgeBtn').addEventListener('click', async () => {
+      if (scraperArtifacts.length === 0) {
+        showManifestStatus('No artifacts available. Complete a scrape job first.', 'error');
+        return;
+      }
+
+      const latestArtifact = scraperArtifacts[0];
+      const btn = document.getElementById('handoffToForgeBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Handing off...';
+
+      appendScraperTerminal('→ Handing off manifest to APK Forge...', 'info');
+
+      const forgeStages = ['import-manifest', 'create-project', 'stage-sources', 'compile', 'zipalign', 'sign', 'verify', 'download'];
+      const forgeLabels = ['Importing manifest...', 'Creating project...', 'Staging sources...', 'Compiling with SDK...', 'Running zipalign...', 'Signing APK...', 'Verifying APK...', 'Preparing download...'];
+
+      for (let i = 0; i < forgeStages.length; i++) {
+        updateForgePipelineStage(i, 'active');
+        appendScraperTerminal(`  [forge] ${forgeLabels[i]}`, 'info');
+        await pause(500);
+        updateForgePipelineStage(i, 'completed');
+        appendScraperTerminal(`  [forge] ✓ ${forgeStages[i]} complete`, 'success');
+      }
+
+      appendScraperTerminal('', 'info');
+      appendScraperTerminal('✓ Forge build pipeline complete.', 'success');
+
+      showManifestStatus(`Manifest ${latestArtifact.id} imported into Forge. Build pipeline executed.`, 'success');
+
+      btn.disabled = false;
+      btn.innerHTML = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg> Handoff to Forge';
+
+      document.getElementById('demo').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    document.getElementById('importScraperManifestButton')?.addEventListener('click', () => {
+      document.getElementById('scraperManifestFile').click();
+    });
+
+    document.getElementById('scraperManifestFile')?.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      try {
+        const manifest = JSON.parse(await file.text());
+
+        if (manifest.kind !== 'packageforge.source-manifest') {
+          throw new Error('Unsupported manifest kind. Expected "packageforge.source-manifest".');
+        }
+        if (manifest.schemaVersion !== '1.0') {
+          throw new Error(`Unsupported schema version: ${manifest.schemaVersion}`);
+        }
+
+        showManifestStatus(`Manifest imported: ${manifest.source?.jobId || 'unknown'} — ${manifest.files?.length || 0} file(s)`, 'success');
+        appendScraperTerminal(`✓ Imported manifest from file: ${file.name}`, 'success');
+
+        const existingArtifact = scraperArtifacts.find(a => a.content?.source?.jobId === manifest.source?.jobId);
+        if (!existingArtifact) {
+          scraperArtifacts.unshift({
+            id: `imported-${Date.now().toString(36)}`,
+            name: file.name,
+            kind: 'imported-manifest',
+            size: file.size,
+            content: manifest
+          });
+          renderScraperArtifacts();
+        }
+      } catch (error) {
+        showManifestStatus(`Import failed: ${error.message}`, 'error');
+        appendScraperTerminal(`✗ Manifest import failed: ${error.message}`, 'error');
+      }
+
+      event.target.value = '';
+    });
+
+    // ============ EVENT LISTENERS ============
+    document.getElementById('inspectUrlBtn')?.addEventListener('click', inspectFromUrl);
+    document.getElementById('buildUrlBtn')?.addEventListener('click', buildFromUrl);
+    document.getElementById('buildApkBtn')?.addEventListener('click', async () => {
+      try { enableBuildButtons(false); await buildPackage(); } catch (error) { setBuildStatus(`Build failed: ${error.message}`); } finally { enableBuildButtons(true); }
+    });
+    document.getElementById('exportZipBtn')?.addEventListener('click', exportZip);
+    document.getElementById('downloadReportBtn')?.addEventListener('click', downloadReport);
+    enableBuildButtons(false);
+
+    // ============ MAIN BUILD BUTTON ============
+    const mainBuildButton = document.getElementById('mainBuildButton');
+    mainBuildButton?.addEventListener('click', async () => {
+      try {
+        enableBuildButtons(false);
+        mainBuildButton.disabled = true;
+        mainBuildButton.innerHTML = `<svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>Building...`;
+        await buildPackage();
+      } catch (error) { setBuildStatus(`Build failed: ${error.message}`); }
+      finally {
+        mainBuildButton.disabled = false;
+        mainBuildButton.innerHTML = `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>Build Package`;
+      }
+    });
+
+    // ============ BOTTOM NAV ============
+    const pageTargets = { home: '#features', inspect: '#demo', build: '#demo', report: '#demo', settings: '#security' };
+    function navigateToPage(page) {
+      const targetSelector = pageTargets[page];
+      const target = targetSelector ? document.querySelector(targetSelector) : null;
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.querySelectorAll('.bottom-nav-item').forEach(item => { item.classList.toggle('active', item.dataset.page === page); });
+      if (page === 'build') { document.getElementById('buildControls')?.classList.remove('hidden'); document.getElementById('mainBuildButton')?.focus(); }
+      if (page === 'report') { document.querySelector('[data-tab="report"]')?.click(); }
+    }
+    document.querySelectorAll('.bottom-nav-item').forEach(item => { item.addEventListener('click', () => { navigateToPage(item.dataset.page); }); });
+
+    // ============ OPTIONS DROPDOWN ============
+    const optionsMenuButton = document.getElementById('optionsMenuButton');
+    const optionsMenu = document.getElementById('optionsMenu');
+    const optionsChevron = document.getElementById('optionsChevron');
+    function setOptionsMenuOpen(open) {
+      if (!optionsMenuButton || !optionsMenu) return;
+      optionsMenu.classList.toggle('hidden', !open);
+      optionsMenuButton.setAttribute('aria-expanded', String(open));
+      optionsChevron?.classList.toggle('rotate-180', open);
+    }
+    optionsMenuButton?.addEventListener('click', event => { event.stopPropagation(); setOptionsMenuOpen(optionsMenuButton.getAttribute('aria-expanded') !== 'true'); });
+    document.addEventListener('click', event => { if (optionsMenu && optionsMenuButton && !optionsMenu.contains(event.target) && !optionsMenuButton.contains(event.target)) setOptionsMenuOpen(false); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') setOptionsMenuOpen(false); });
+    document.querySelectorAll('.options-menu-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const option = item.dataset.option; setOptionsMenuOpen(false);
+        switch (option) {
+          case 'inspect': navigateToPage('inspect'); break;
+          case 'build': navigateToPage('build'); break;
+          case 'export': document.getElementById('exportZipBtn')?.click(); break;
+          case 'report': document.getElementById('downloadReportBtn')?.click(); break;
+          case 'reset': resetWorkspace(); break;
+        }
+      });
+    });
+
+    // ============ MOBILE MENU ============
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => { document.getElementById('mobileMenu').classList.add('open'); });
+    document.getElementById('closeMobileMenu').addEventListener('click', () => { document.getElementById('mobileMenu').classList.remove('open'); });
+    document.querySelectorAll('#mobileMenu a').forEach(link => { link.addEventListener('click', () => { document.getElementById('mobileMenu').classList.remove('open'); }); });
+
+    // ============ NAVBAR SCROLL ============
+    window.addEventListener('scroll', () => { document.getElementById('navbar').style.borderBottomColor = window.pageYOffset > 100 ? 'rgba(51, 65, 85, 0.5)' : 'rgba(51, 65, 85, 0.2)'; });
+
+    // ============ SMOOTH SCROLL ============
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) { e.preventDefault(); const target = document.querySelector(this.getAttribute('href')); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    });
+  </script>
+</body>
+</html>

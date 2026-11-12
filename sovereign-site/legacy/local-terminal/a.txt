@@ -1,0 +1,25 @@
+# SOVEREIGN — optional native PTY module.
+#
+# Wire this in app/build.gradle.kts:
+#
+#   android {
+#       externalNativeBuild {
+#           cmake { path = file("src/main/cpp/CMakeLists.txt") }
+#       }
+#   }
+#
+# Copy pty_jni.c next to this file (src/main/cpp/) and keep the library name
+# `sovereignpty` — PtyShell loads exactly that.
+#
+# Without this module the app still runs: PtyShell reports transport "pipe"
+# and the shell tells you so in `pty status`.
+
+cmake_minimum_required(VERSION 3.18)
+project(sovereignpty C)
+
+add_library(sovereignpty SHARED pty_jni.c)
+
+target_compile_options(sovereignpty PRIVATE -Wall -Wextra -O2)
+
+find_library(log-lib log)
+target_link_libraries(sovereignpty ${log-lib})

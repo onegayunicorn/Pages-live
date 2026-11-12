@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" role="img" aria-label="Hair overlay part sheet">
+  <rect width="640" height="240" fill="#0c0618" />
+  <text x="16" y="24" font-family="ui-monospace,monospace" font-size="11" fill="#806da8">HAIR OVERLAY BANK — 13 OVERLAY SLOTS (index → silhouette mass)</text>
+  <g fill="#a879ff" opacity="0.85">
+    <path d="M40 96q0-34 30-34t30 34q-30-18-60 0z" />
+    <path d="M118 92q0-38 30-38t30 38h-8q-22-20-44 0z" />
+    <path d="M196 96q0-40 30-40t30 40q-30-24-60 0z" />
+    <circle cx="300" cy="58" r="11" /><path d="M270 96q0-36 30-36t30 36q-30-20-60 0z" />
+    <path d="M348 94q0-34 30-34t30 34q-30-18-60 0z" />
+    <g><rect x="424" y="58" width="7" height="52" rx="3.5" /><rect x="437" y="58" width="7" height="60" rx="3.5" /><rect x="450" y="58" width="7" height="52" rx="3.5" /><rect x="463" y="58" width="7" height="60" rx="3.5" /></g>
+    <path d="M494 96q0-38 30-38t30 38l-10 34q-20-24-40 0z" />
+    <path d="M572 96q0-36 30-36t30 36q-30-20-60 0z" opacity="0.6" />
+  </g>
+  <g fill="#3ddbd9" opacity="0.75">
+    <path d="M40 190q0-26 30-26t30 26q-30-14-60 0z" />
+    <path d="M118 186q0-30 30-30t30 30q-30-16-60 0z" />
+  </g>
+  <g stroke="#a879ff" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.9">
+    <path d="M228 186q6 26 -2 34" /><path d="M262 186q-6 26 2 34" />
+    <path d="M318 186q8 30 0 38" /><path d="M352 186q-8 30 0 38" />
+  </g>
+  <text x="320" y="234" font-family="ui-monospace,monospace" font-size="10" fill="#5c4c80" text-anchor="middle">slots 0-12 · deterministic path bank in js/avatar.js</text>
+</svg>

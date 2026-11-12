@@ -1,0 +1,172 @@
+# SOVEREIGN — local-first terminal workspace & character forge
+
+A self-contained, offline SPA that runs from a plain file tree (desktop browser,
+`file://`, or an Android WebView APK). No CDN, no build step, no server, no
+network calls of any kind. Violet is the absolute boot theme.
+
+```
+sovereign-app-export/
+├── index.html                 # app shell: top rail, 4 view sections, status line, confirm dialog
+├── favicon.svg                # identity mark (linked from index.html)
+├── banner.jpg                 # 800×400 project banner
+├── icon.jpg                   # 512×512 square mark
+├── css/
+│   └── styles.css             # tokens + 5 theme blocks (violet default), layout, responsive rules
+├── js/
+│   ├── app.js                 # boot, router, terminal controller, builder/gallery/vault UI
+│   ├── state.js               # IndexedDB → localStorage → memory persistence engine + mock seed data
+│   ├── bridge.js              # NativeBridge IPC + ShellTransport (PTY protocol) + offline Predictor
+│   ├── commands.js            # shell registry — core, profiles, presentation, navigate, ai, kernel
+│   ├── hardware.js            # device maps, sysfs guard, deterministic hardware simulation
+│   └── avatar.js              # deterministic SVG identity renderer + part banks
+├── assets/                    # part sheets, sigil, banner source art
+└── android/                   # companion native container (Android Studio)
+    ├── MainActivity.kt        # WebView + WebViewAssetLoader + AndroidBridge, routes shell.*/hw.*/root.*
+    ├── PtyShell.kt            # privileged shell session: native PTY or pipe transport, root probe
+    ├── HardwareBridge.kt      # guarded /sys + /proc reader/writer with `su -c` escalation
+    ├── native/pty_jni.c       # optional NDK module: posix_openpt → fork → execve, TIOCSWINSZ
+    ├── native/CMakeLists.txt  # build file for that module
+    ├── AndroidManifest.xml    # offline manifest: no INTERNET permission
+    └── README.md              # step-by-step APK assembly
+```
+
+## Run it
+
+Open `index.html` directly, or serve the folder (`python3 -m http.server`).
+Because everything is an ES module, a `file://` origin blocks modules on some
+desktop browsers; inside the Android container `MainActivity` serves the folder
+over `https://appassets.androidplatform.net/assets/index.html`, which is a real
+secure origin — that is what keeps IndexedDB/localStorage reliable.
+
+## The four views
+
+| View | Route | What it does |
+| --- | --- | --- |
+| Terminal | `#terminal` | Command interpreter with scrollback, ghost-text inline completion, floating completion popover and the local-AI insight column. |
+| Builder | `#builder` | Range sliders for head blend, blend mix, hair overlay, skin complexion, facial features and clothing tier; pickers for archetype/district/voice; live SVG avatar and live JSON matrix; **Save to Vault** / **Save & Deploy**. |
+| Gallery | `#gallery` | Card grid of every stored profile with deterministic SVG portrait, tags, matrix digest, timestamps and per-card **Deploy** / **Load**. |
+| Vault | `#vault` | Tabular ledger with **Export** (JSON text, clipboard + import field), **Edit**, **Purge** per row, plus whole-vault export and raw-string import. |
+
+Views are hot-swapped in memory: `navigate()` toggles `.is-active` on the four
+`<section class="view">` nodes, syncs `aria-selected` on the tabs, mirrors the
+route into the URL hash and pushes `view.open` to the native bridge. No markup
+is regenerated for the shell, so scroll position and input focus survive.
+
+## Offline AI
+
+`js/bridge.js` exports `Predictor`: a synchronous, deterministic ranker over
+
+1. the command registry (`Predictor.setCommands(COMMANDS)`),
+2. dynamic nouns — profile slugs, names, districts, archetypes, themes, **hardware
+   node names, device-map ids and the sysfs paths themselves**,
+3. the operator's own history (`learnFromHistory`, `remember`), weighted by recency.
+
+`Predictor.complete(buffer)` returns `{ mode, inline, suggestions, partial, command }`.
+The inline tail drives the shadow-text overlay (`#ghostTail`), the ranked list
+drives both the popover (`#suggestPop`) and the assistant column (`#aiList`), and
+`analyseIntent()` classifies the buffer into an intent card with a confidence
+meter. Ranking is exact → prefix → substring → fuzzy subsequence, with a
+frequency boost learned from previous commands. Nothing leaves the device and
+nothing is asynchronous.
+
+Keyboard: `Tab` / `→` accepts the highlighted completion, `↑` `↓` walk history,
+`Esc` clears, `Ctrl`/`Cmd`+`K` jumps to the shell, `1`–`4` switch views.
+Touch: every completion row and chip is a ≥44 px button; the popover accepts on
+`pointerdown` so the on-screen keyboard never loses focus.
+
+## Command registry
+
+**core** `help` `clear` `echo` `date` `history` `status` `sysinfo` `whoami` `ls` `schema`
+**profiles** `profile` `save` `edit` `deploy` `export` `purge` `seed` `reset`
+**presentation** `theme` · **navigate** `terminal` `builder` `gallery` `vault`
+**ai** `ai` `bridge`
+**kernel** `exec` `pty` `hw` `sys` `root`
+
+Commands receive one `ctx` object (`out`, `stream`, `clear`, `confirm`, `refresh`,
+`toast`, `navigate`, `setTheme`, `loadProfile`, `getConfig`, `getConfigName`,
+`getLoadedId`, `bootTime`, `transport`) so the registry never touches the DOM and
+stays swappable.
+
+## Kernel surface (exec / pty / hw / sys / root)
+
+The shell can address the kernel *through the native container*, never from the
+web layer. The chain is:
+
+```
+terminal line → commands.js → ShellTransport / hardware.js → bridge envelope
+   → AndroidBridge.postMessage → MainActivity.handleEnvelope
+   → PtyShell (posix_openpt → fork → execve)  /  HardwareBridge (write() to /sys)
+```
+
+- `pty open|status|close|write|resize` — the session. Reported transport is
+  `pty` (native module present) or `pipe` (ProcessBuilder fallback). Window-size
+  changes are only honoured on a real PTY; `pty status` says which you have.
+- `exec <command…>` — dispatch a raw line to that session. With no native host
+  the line is **not executed**: it is queued as an envelope and the shell says so.
+- `hw list|read|write|profiles|profile|guard` — `/sys` and `/proc` nodes through
+  the per-chipset maps in `js/hardware.js` (`generic`, `pixel`, `samsung`,
+  `xiaomi`). Reads are clamped and typed; writes are validated twice.
+- `sys` — surfaces, active device map, writable-node count, battery snapshot.
+- `root probe` — asks the host for uid 0; answers `root.result` or times out.
+
+The rail chip `exec: simulated | native | root` is the honest current capability.
+
+### Safety model
+
+1. `js/hardware.js` allows only `/sys/`, `/proc/`, `/dev/` prefixes, rejects
+   `..`, and refuses shell metacharacters in paths **and** values.
+2. `HardwareBridge.kt` re-validates both with `[A-Za-z0-9_./-]+` for paths and
+   `[A-Za-z0-9_.:+- ]{1,64}` for values, then builds the `su -c` command from
+   those literals with single quotes — there is no interpolation surface.
+3. Writes try a direct `File.writeText` first (some LED/cpufreq nodes are
+   permitted to the app domain), then fall back to `su -c`, and report both
+   failures (`EACCES`, `ENOENT`, SELinux denial) verbatim.
+4. No `INTERNET` permission in the manifest; `blockNetworkLoads` stays false only
+   because asset-loader responses use the same channel.
+
+### Honest limits
+
+- Android's SELinux policy blocks most `/sys` writes even as root unless the
+  domain is permissive or a targeted policy exists. Expect `EACCES` on retail
+  builds; that is the platform working as designed, not a bug in this code.
+- Node paths are **chipset-specific**. `hw read backlight` on a Pixel and on a
+  Xiaomi resolve to different files with different ranges; confirm with
+  `hw guard` and a read before writing.
+- The pure web build cannot fork, open `/dev/ptmx` or touch `/sys` at all. It
+  simulates deterministically and labels every value `simulated`.
+
+## Persistence
+
+`js/state.js` tries IndexedDB first (`sovereign` database, `profiles` + `prefs`
+stores), mirrors to `localStorage`, and keeps an in-memory `Map` as the final
+fallback. After `init()` every read is synchronous from the cache, and
+`subscribe()` fan-out means a save on Builder repaints Gallery and Vault in the
+same tick. Import accepts a single object, an array, or a full
+`{ kind: 'sovereign.vault', profiles: [...] }` envelope.
+
+The mock framework (`seedProfiles()` + `ensureSeed()`) writes four demo
+operators on first boot — Halcyon Vex, Mira Solene, Docket, Ash Nine — so the
+Gallery and Vault are never dead on a fresh install. `seed` restores them;
+`reset` purges everything behind the confirm dialog.
+
+## Native bridge
+
+```js
+import { NativeBridge } from './bridge.js';
+NativeBridge.postMessage('profile.deploy', { id, slug, config });
+// native:  window.AndroidBridge.postMessage(JSON.stringify(envelope))
+// desktop: console.log('[bridge:desktop] …') — never throws
+```
+
+Inbound messages arrive through `window.__sovereignNativeReceive(json)`.
+`js/app.js` handles the UI-facing ones (`app.ping`, `theme.set`, `view.open`,
+`profile.deploy`, `shell.stdout`, `shell.ready`, `shell.exit`, `hw.value`,
+`hw.result`, `root.result`); `ShellTransport._apply()` owns the transport state.
+
+## APK
+
+See `android/README.md` — copy `index.html`, `css/`, `js/`, `assets/` and
+`favicon.svg` into `app/src/main/assets/`, drop `MainActivity.kt`, `PtyShell.kt`
+and `HardwareBridge.kt` into `com.sovereign.workspace`, add the optional NDK
+module if you want a true PTY, and run `./gradlew assembleDebug`. The manifest
+declares no `INTERNET` permission, so the APK cannot phone home.

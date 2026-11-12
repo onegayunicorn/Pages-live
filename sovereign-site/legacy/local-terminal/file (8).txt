@@ -1,0 +1,419 @@
+package com.sovereign.workspace
+
+import android.util.Log
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * SOVEREIGN — the privileged shell session.
+ * ---------------------------------------------------------------------------
+ * This is the native half of the model described in the mission brief:
+ *
+ *     UI  →  /dev/ptmx  →  fork()  →  execve(/system/bin/sh)  →  write()  →  kernel
+ *
+ * Two transports are implemented, in this order of preference:
+ *
+ *   1. NATIVE PTY (android/native/pty_jni.c, optional NDK module)
+ *      `NativePty.fork()` really does posix_openpt()/forkpty() + execve(), so the
+ *      child gets a controlling terminal, job control, SIGWINCH and a real
+ *      TIOCSWINSZ resize path. This is the architecture in the brief.
+ *
+ *   2. PIPE-BACKED PROCESS (always available, no NDK required)
+ *      `ProcessBuilder` still forks and execve()s — that part is genuine — but
+ *      the child's stdin/stdout are pipes instead of a pty master. You get
+ *      command execution and streams; you do NOT get job control, terminal
+ *      echo, or a controllable window size.
+ *
+ * The active transport is reported to the web layer in `shell.ready`, so
+ * js/bridge.js can label the session honestly instead of pretending.
+ *
+ * SECURITY: nothing here decides whether a write is legal. Paths are guarded in
+ * BOTH layers — js/hardware.js before the envelope is built, and
+ * HardwareBridge before the file is touched. Root is only ever requested
+ * through `su -c` with a fully validated, literal command string.
+ */
+class PtyShell(private val emit: (JSONObject) -> Unit) {
+
+    companion object {
+        private const val TAG = "SovereignPty"
+        private const val DEFAULT_SHELL = "/system/bin/sh"
+        private const val MAX_CHUNK = 4096
+    }
+
+    private var process: Process? = null
+    private var stdin: BufferedWriter? = null
+    private var sessionId: String? = null
+    private var masterFd: Int = -1
+    private var transport: String = "none"
+
+    @Volatile
+    private var running = false
+
+    private val exitEmitted = AtomicBoolean(true)
+
+    var cols: Int = 80
+        private set
+    var rows: Int = 24
+        private set
+
+    /* ── lifecycle ───────────────────────────────────────────────────────── */
+
+    /**
+     * Allocate the session. Never throws: a failure is reported as an envelope
+     * so the shell can print the reason instead of dying.
+     */
+    @Synchronized
+    fun open(rawCols: Int, rawRows: Int, shell: String, privileged: Boolean): JSONObject {
+        close()
+
+        cols = rawCols.coerceIn(20, 400)
+        rows = rawRows.coerceIn(8, 200)
+        val id = "pty-" + System.currentTimeMillis().toString(36)
+        val shellPath = shell.ifBlank { DEFAULT_SHELL }
+
+        // 1. real PTY when the NDK module is present
+        if (NativePty.ensure()) {
+            val fd = try {
+                NativePty.fork(if (privileged) "su" else shellPath, cols, rows)
+            } catch (t: Throwable) {
+                Log.w(TAG, "native pty fork failed", t)
+                -1
+            }
+            if (fd >= 0) {
+                masterFd = fd
+                sessionId = id
+                transport = "pty"
+                running = true
+                exitEmitted.set(false)
+                pumpNative(id)
+                return ready(id, privileged)
+            }
+        }
+
+        // 2. pipe-backed process (always works)
+        val command = if (privileged) listOf("su") else listOf(shellPath)
+        val proc = try {
+            ProcessBuilder(command).apply {
+                environment()["TERM"] = "dumb"
+                environment()["LANG"] = "C.UTF-8"
+                redirectErrorStream(false)
+            }.start()
+        } catch (err: Exception) {
+            Log.w(TAG, "process start failed", err)
+            return JSONObject().apply {
+                put("command", "shell.exit")
+                put("payload", JSONObject().apply {
+                    put("sessionId", id)
+                    put("code", -1)
+                    put("error", err.message ?: "could not start ${command.joinToString(" ")}")
+                })
+            }
+        }
+
+        process = proc
+        stdin = BufferedWriter(OutputStreamWriter(proc.outputStream, Charsets.UTF_8))
+        sessionId = id
+        transport = "pipe"
+        running = true
+        exitEmitted.set(false)
+
+        pumpStream(BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8)), "shell.stdout", id)
+        pumpStream(BufferedReader(InputStreamReader(proc.errorStream, Charsets.UTF_8)), "shell.stderr", id)
+        watchExit(proc, id)
+
+        return ready(id, privileged)
+    }
+
+    /** Feed raw bytes to the child. The caller appends the newline. */
+    @Synchronized
+    fun write(data: String): Boolean {
+        if (data.isEmpty() || !running) return false
+
+        if (masterFd >= 0 && NativePty.ensure()) {
+            return try {
+                NativePty.write(masterFd, data.toByteArray(Charsets.UTF_8)) >= 0
+            } catch (t: Throwable) {
+                Log.w(TAG, "native write failed", t)
+                false
+            }
+        }
+
+        val sink = stdin ?: return false
+        return try {
+            sink.write(data)
+            sink.flush()
+            true
+        } catch (err: Exception) {
+            Log.w(TAG, "pipe write failed", err)
+            false
+        }
+    }
+
+    /** Run one complete line and let the child expand it. */
+    fun exec(line: String): Boolean {
+        val command = line.trim()
+        if (command.isEmpty()) return false
+        return write(command + "\n")
+    }
+
+    /**
+     * Propagate TIOCSWINSZ. Only the native PTY transport can honour it; a pipe
+     * has no window size, which is why the mode is reported up front.
+     */
+    fun resize(newCols: Int, newRows: Int): JSONObject {
+        cols = newCols.coerceIn(20, 400)
+        rows = newRows.coerceIn(8, 200)
+
+        val honoured = if (masterFd >= 0 && NativePty.ensure()) {
+            try {
+                NativePty.resize(masterFd, cols, rows) == 0
+            } catch (t: Throwable) {
+                Log.w(TAG, "native resize failed", t)
+                false
+            }
+        } else {
+            false
+        }
+
+        return JSONObject().apply {
+            put("command", "shell.resized")
+            put("payload", JSONObject().apply {
+                put("sessionId", sessionId ?: JSONObject.NULL)
+                put("cols", cols)
+                put("rows", rows)
+                put("transport", transport)
+                put("honoured", honoured)
+                if (!honoured) put("reason", "transport '$transport' has no window size")
+            })
+        }
+    }
+
+    @Synchronized
+    fun close() {
+        running = false
+        val id = sessionId ?: return
+
+        if (masterFd >= 0 && NativePty.ensure()) {
+            try {
+                NativePty.close(masterFd)
+            } catch (t: Throwable) {
+                Log.w(TAG, "native close failed", t)
+            }
+            masterFd = -1
+        }
+
+        try {
+            stdin?.close()
+        } catch (_: Exception) {
+            /* the child may already be gone */
+        }
+        stdin = null
+
+        process?.let { proc ->
+            try {
+                proc.destroy()
+            } catch (_: Exception) {
+                /* nothing to do */
+            }
+        }
+        process = null
+        sessionId = null
+        transport = "none"
+
+        exitEmitted.set(true)
+        emit(JSONObject().apply {
+            put("command", "shell.exit")
+            put("payload", JSONObject().apply {
+                put("sessionId", id)
+                put("code", 0)
+                put("reason", "closed by request")
+            })
+        })
+    }
+
+    /* ── privilege probe ─────────────────────────────────────────────────── */
+
+    /**
+     * Ask the device whether it will escalate. Runs off the JS thread because
+     * `su` may block on a manager prompt, and answers with `root.result`.
+     */
+    fun probeRoot() {
+        Thread {
+            var granted = false
+            var reason = ""
+
+            try {
+                val proc = ProcessBuilder("su", "-c", "id")
+                    .redirectErrorStream(true)
+                    .start()
+
+                val output = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+                val finished = proc.waitFor(2500, TimeUnit.MILLISECONDS)
+
+                if (!finished) {
+                    proc.destroy()
+                    reason = "su did not answer within 2.5s"
+                } else if (proc.exitValue() != 0) {
+                    reason = "su exited ${proc.exitValue()}: ${output.take(160)}"
+                } else if (output.contains("uid=0")) {
+                    granted = true
+                    reason = "uid=0 via ${output.lineSequence().firstOrNull() ?: "su"}"
+                } else {
+                    reason = "su returned without root: ${output.take(160)}"
+                }
+            } catch (err: Exception) {
+                reason = "no superuser manager on this build (${err.javaClass.simpleName})"
+            }
+
+            emit(JSONObject().apply {
+                put("command", "root.result")
+                put("payload", JSONObject().apply {
+                    put("granted", granted)
+                    put("reason", reason)
+                })
+            })
+        }.apply { isDaemon = true }.start()
+    }
+
+    /* ── pumps ───────────────────────────────────────────────────────────── */
+
+    private fun ready(id: String, privileged: Boolean) = JSONObject().apply {
+        put("command", "shell.ready")
+        put("payload", JSONObject().apply {
+            put("sessionId", id)
+            put("cols", cols)
+            put("rows", rows)
+            put("privileged", privileged)
+            put("transport", transport)
+        })
+    }
+
+    private fun pumpStream(reader: BufferedReader, command: String, id: String) {
+        Thread {
+            val buffer = CharArray(MAX_CHUNK)
+            try {
+                while (running) {
+                    val read = reader.read(buffer)
+                    if (read <= 0) break
+                    val text = String(buffer, 0, read)
+                    emit(JSONObject().apply {
+                        put("command", command)
+                        put("payload", JSONObject().apply {
+                            put("sessionId", id)
+                            put("text", text)
+                        })
+                    })
+                }
+            } catch (err: Exception) {
+                Log.w(TAG, "stream ended", err)
+            } finally {
+                emitExitOnce(id, -1, "stream closed")
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun pumpNative(id: String) {
+        Thread {
+            while (running && masterFd >= 0) {
+                val chunk = try {
+                    NativePty.read(masterFd, MAX_CHUNK)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "native read failed", t)
+                    null
+                }
+                if (chunk == null || chunk.isEmpty()) break
+                emit(JSONObject().apply {
+                    put("command", "shell.stdout")
+                    put("payload", JSONObject().apply {
+                        put("sessionId", id)
+                        put("text", chunk)
+                    })
+                })
+            }
+            val code = if (masterFd >= 0 && NativePty.ensure()) {
+                try {
+                    NativePty.waitFor(masterFd)
+                } catch (t: Throwable) {
+                    -1
+                }
+            } else {
+                -1
+            }
+            emitExitOnce(id, code, "pty closed")
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun watchExit(proc: Process, id: String) {
+        Thread {
+            val code = try {
+                proc.waitFor()
+            } catch (err: InterruptedException) {
+                Thread.currentThread().interrupt()
+                -1
+            }
+            emitExitOnce(id, code, "process exited")
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun emitExitOnce(id: String, code: Int, reason: String) {
+        if (!exitEmitted.compareAndSet(false, true)) return
+        running = false
+        emit(JSONObject().apply {
+            put("command", "shell.exit")
+            put("payload", JSONObject().apply {
+                put("sessionId", id)
+                put("code", code)
+                put("reason", reason)
+            })
+        })
+    }
+}
+
+/**
+ * JNI surface for a real pseudo-terminal. Backed by android/native/pty_jni.c.
+ *
+ * If the app is built without the NDK module the library is absent, `ensure()`
+ * returns false, and PtyShell silently falls back to the pipe transport. That
+ * is a deliberate, reported downgrade — never a crash.
+ */
+object NativePty {
+
+    private const val LIB = "sovereignpty"
+
+    @Volatile
+    private var probed = false
+
+    @Volatile
+    private var loaded = false
+
+    fun ensure(): Boolean {
+        if (probed) return loaded
+        probed = true
+        loaded = try {
+            System.loadLibrary(LIB)
+            true
+        } catch (t: Throwable) {
+            Log.i("SovereignPty", "native pty module absent: ${t.javaClass.simpleName}")
+            false
+        }
+        return loaded
+    }
+
+    /** posix_openpt + forkpty + execve. Returns the master fd, or -1. */
+    external fun fork(shell: String, cols: Int, rows: Int): Int
+
+    external fun read(fd: Int, maxBytes: Int): String?
+
+    external fun write(fd: Int, data: ByteArray): Int
+
+    external fun resize(fd: Int, cols: Int, rows: Int): Int
+
+    external fun waitFor(fd: Int): Int
+
+    external fun close(fd: Int)
+}

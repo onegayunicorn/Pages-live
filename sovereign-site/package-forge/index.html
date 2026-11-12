@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a0f17">
+  <title>Sovereign Package Forge</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0a0f17;--panel:#111a27;--line:#26364a;--text:#e8eef6;--muted:#91a0b3;--green:#37e06b;--cyan:#5fc8e6}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#14253a 0,#0a0f17 46%);color:var(--text);font:15px/1.5 system-ui,sans-serif;min-height:100vh}main{max-width:1100px;margin:auto;padding:48px 20px 64px}h1{margin:0 0 8px;font-size:clamp(28px,5vw,52px);letter-spacing:-.04em}h1 span{color:var(--green)}.lede{max-width:720px;color:var(--muted);margin:0 0 32px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card{display:flex;flex-direction:column;gap:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:14px;padding:20px;min-height:230px}.card h2{font-size:18px;margin:0}.card p{color:var(--muted);margin:0;flex:1}.tag{font:11px ui-monospace,monospace;color:var(--cyan);letter-spacing:.08em;text-transform:uppercase}.open{display:inline-block;width:max-content;color:#06120a;background:var(--green);border-radius:8px;padding:8px 12px;text-decoration:none;font-weight:700}.note{margin-top:26px;border:1px solid #4d3f25;background:#241b0d;color:#d7bd85;border-radius:10px;padding:12px 14px;font-size:13px}.back{display:inline-block;color:var(--cyan);margin-bottom:28px;text-decoration:none}
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="../legacy/sovereignV6.1.html">← Back to Sovereign v6</a>
+    <div class="tag">Sovereign Terminals · integrated tools</div>
+    <h1>Package<span>Forge</span></h1>
+    <p class="lede">Three browser-local package and build consoles integrated into the repository. Use the first for engine orchestration, the second for authorized package inspection and handoff, and the third for the Unity Android workspace.</p>
+    <section class="grid" aria-label="Package forge tools">
+      <article class="card"><div class="tag">Tool 01</div><h2>Forge — AI Build Console</h2><p>Offline project scaffolding, engine adapters, simulated build queue, health metrics, bridge policy, decisions, and state transfer.</p><a class="open" href="Forge.html">Open Forge</a></article>
+      <article class="card"><div class="tag">Tool 02</div><h2>PackageForge Scraper</h2><p>Authorized URL intake, local package inspection, manifest handoff, validation, package build/export, report generation, and artifact downloads.</p><a class="open" href="packageforge-scrapper.html">Open Scraper</a></article>
+      <article class="card"><div class="tag">Tool 03</div><h2>PackageForge — Unity Builder</h2><p>Unity-style Android project workspace with editor, preview, native bridge APIs, builds, artifacts, templates, runtime, and settings.</p><a class="open" href="PackageForge.html">Open Unity Builder</a></article>
+    </section>
+    <p class="note"><strong>Safety:</strong> the tools run in the browser. The scraper’s network actions are intended only for URLs you own or are authorized to process. No signing keys or credentials are included in this integration.</p>
+  </main>
+</body>
+</html>

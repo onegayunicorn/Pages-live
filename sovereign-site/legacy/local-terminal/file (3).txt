@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Violet first frame. The WebView paints over this within ~200 ms, but without
+  it you get a white flash on cold start — very visible on an OLED panel and
+  completely at odds with a "dark workspace" identity.
+-->
+<resources>
+
+    <style name="Theme.Sovereign" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/sovereign_void</item>
+        <item name="android:statusBarColor">@color/sovereign_void</item>
+        <item name="android:navigationBarColor">@color/sovereign_void</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+</resources>

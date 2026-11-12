@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" data-theme="violet">
+<head>
+  <!-- Copyright (c) 2026 paean.ai and the Sovereign project authors. -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0a0512" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Sovereign — Local Terminal Workspace</title>
+  <meta name="description" content="Sovereign is an offline-first terminal workspace and character forge. Every byte stays on the device: no CDN, no server, no network." />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+
+    <!-- ══════════════════ TOP RAIL ══════════════════ -->
+    <header class="toprail">
+      <div class="brand">
+        <svg class="brand-sigil" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2.2 29.8 16 16 29.8 2.2 16Z" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M16 8.6 23.4 16 16 23.4 8.6 16Z" fill="currentColor" opacity="0.22" />
+          <path d="M11.6 16h8.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">SOVEREIGN</span>
+          <span class="brand-sub">local terminal workspace</span>
+        </span>
+      </div>
+
+      <nav class="viewtabs" id="viewTabs" role="tablist" aria-label="Workspace views">
+        <button class="tab is-active" type="button" role="tab" id="tab-terminal" data-target="terminal" aria-selected="true" aria-controls="view-terminal">
+          <span class="tab-glyph" aria-hidden="true">❯_</span><span class="tab-label">Terminal</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-builder" data-target="builder" aria-selected="false" aria-controls="view-builder">
+          <span class="tab-glyph" aria-hidden="true">◑</span><span class="tab-label">Builder</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-gallery" data-target="gallery" aria-selected="false" aria-controls="view-gallery">
+          <span class="tab-glyph" aria-hidden="true">▤</span><span class="tab-label">Gallery</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-vault" data-target="vault" aria-selected="false" aria-controls="view-vault">
+          <span class="tab-glyph" aria-hidden="true">⛁</span><span class="tab-label">Vault</span>
+        </button>
+      </nav>
+
+      <div class="railmeta">
+        <button class="chip chip--theme" type="button" id="themeChip" title="Cycle workspace theme">violet</button>
+        <span class="chip chip--bridge" id="bridgeChip">bridge: offline</span>
+      </div>
+    </header>
+
+    <!-- ══════════════════ VIEWS ══════════════════ -->
+    <main class="views" id="views">
+
+      <!-- ─────────── 1. TERMINAL SHELL ─────────── -->
+      <section class="view view--terminal is-active" id="view-terminal" data-view="terminal" role="tabpanel" aria-labelledby="tab-terminal">
+        <div class="terminal-grid">
+
+          <div class="panel panel--term">
+            <div class="panel-head">
+              <span class="panel-title">shell</span>
+              <span class="panel-sub" id="termMeta">ttys0 · local</span>
+              <span class="chip chip--exec" id="execChip" title="What the shell is actually able to execute">exec: simulated</span>
+              <button class="ghostbtn" type="button" id="termClear">clear</button>
+            </div>
+
+            <div class="term-log term-font" id="termLog" role="log" aria-live="polite" aria-atomic="false"></div>
+
+            <div class="term-inputbar">
+              <div class="suggest-pop" id="suggestPop" hidden></div>
+              <form class="input-shell" id="termForm" autocomplete="off" novalidate>
+                <span class="prompt-glyph" aria-hidden="true">❯</span>
+                <div class="input-wrap term-font">
+                  <div class="ghost" id="termGhost" aria-hidden="true"><span id="ghostTyped"></span><span id="ghostTail"></span></div>
+                  <input
+                    class="term-input"
+                    id="termInput"
+                    type="text"
+                    inputmode="text"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    enterkeyhint="send"
+                    aria-label="Terminal command input"
+                    aria-autocomplete="inline"
+                    aria-controls="suggestPop"
+                    placeholder="type a command — try: help" />
+                </div>
+                <button class="runbtn" type="submit" aria-label="Run command">RUN</button>
+              </form>
+            </div>
+          </div>
+
+          <aside class="panel panel--ai" aria-label="Offline predictive assistant">
+            <div class="panel-head">
+              <span class="panel-title">local ai</span>
+              <span class="panel-sub" id="aiMeta">offline · 0 rules</span>
+            </div>
+            <div class="ai-body">
+              <div class="ai-intent">
+                <span class="microlabel">detected intent</span>
+                <strong id="aiIntentTitle">awaiting input</strong>
+                <div class="meter" aria-hidden="true"><span id="aiConfidence"></span></div>
+                <p id="aiGuidance">Suggestions resolve from a local lookup index built at boot. Nothing leaves the device.</p>
+              </div>
+
+              <span class="microlabel">predictions</span>
+              <div class="ai-list" id="aiList"></div>
+
+              <div class="ai-stats" id="aiStats"></div>
+
+              <span class="microlabel">quick insert</span>
+              <div class="chiprow" id="aiChips"></div>
+            </div>
+          </aside>
+
+        </div>
+      </section>
+
+      <!-- ─────────── 2. CHARACTER BUILDER ─────────── -->
+      <section class="view view--builder" id="view-builder" data-view="builder" role="tabpanel" aria-labelledby="tab-builder">
+        <div class="builder-grid">
+
+          <div class="panel panel--controls">
+            <div class="panel-head">
+              <span class="panel-title">parameter board</span>
+              <span class="panel-sub" id="builderMeta">draft · unsaved</span>
+              <button class="ghostbtn" type="button" id="builderReset">reset</button>
+            </div>
+
+            <div class="controls-body">
+              <label class="field">
+                <span class="field-label">Operator name</span>
+                <input class="textinput" id="cfgName" type="text" maxlength="28" placeholder="e.g. Halcyon Vex" autocomplete="off" />
+              </label>
+
+              <div class="slider-grid">
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Head blend</span><output class="field-out" id="outHeadBlend">—</output></span>
+                  <input type="range" id="cfgHeadBlend" min="0" max="9" step="1" value="4" />
+                  <span class="field-hint">Heritage skeleton swap. Shifts skull width, jaw and eye spacing.</span>
+                </label>
+
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Blend mix</span><output class="field-out" id="outBlendMix">—</output></span>
+                  <input type="range" id="cfgBlendMix" min="0" max="100" step="1" value="52" />
+                  <span class="field-hint">Parent A ↔ parent B weighting. Fine-tunes the facial midpoint.</span>
+                </label>
+
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Hair overlay</span><output class="field-out" id="outHairOverlay">—</output></span>
+                  <input type="range" id="cfgHairOverlay" min="0" max="12" step="1" value="3" />
+                  <span class="field-hint">Overlay slot pulled from the local part sheet.</span>
+                </label>
+
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Skin complexion</span><output class="field-out" id="outSkin">—</output></span>
+                  <input type="range" id="cfgSkin" min="0" max="9" step="1" value="5" />
+                  <span class="field-hint">Palette ramp index. Deterministic, no image decoding required.</span>
+                </label>
+
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Facial features</span><output class="field-out" id="outFeatures">—</output></span>
+                  <input type="range" id="cfgFeatures" min="0" max="12" step="1" value="2" />
+                  <span class="field-hint">Brow, cheek and mouth variant bank.</span>
+                </label>
+
+                <label class="field field--slider">
+                  <span class="field-row"><span class="field-label">Clothing tier</span><output class="field-out" id="outClothing">—</output></span>
+                  <input type="range" id="cfgClothingTier" min="0" max="5" step="1" value="2" />
+                  <span class="field-hint">Street layer 0 → syndicate layer 5.</span>
+                </label>
+              </div>
+
+              <div class="select-grid">
+                <label class="field">
+                  <span class="field-label">Archetype</span>
+                  <select class="pickinput" id="cfgArchetype"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Home district</span>
+                  <select class="pickinput" id="cfgDistrict"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Voiceprint</span>
+                  <select class="pickinput" id="cfgVoice"></select>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel panel--preview">
+            <div class="panel-head">
+              <span class="panel-title">live matrix</span>
+              <span class="panel-sub">mirrored every frame</span>
+            </div>
+            <div class="preview-body">
+              <div class="avatar-stage" id="builderAvatar"></div>
+              <div class="matrix-block">
+                <span class="microlabel">configuration json</span>
+                <pre class="matrix term-font" id="configMatrix">{}</pre>
+              </div>
+              <div class="preview-actions">
+                <button class="btn btn--primary" type="button" id="saveProfile">Save to Vault</button>
+                <button class="btn btn--ghost" type="button" id="saveAndDeploy">Save &amp; Deploy</button>
+              </div>
+              <p class="preview-note">Writes straight to the on-device store. The Vault and Gallery repaint the moment the record lands.</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ─────────── 3. SHOWCASE GALLERY ─────────── -->
+      <section class="view view--gallery" id="view-gallery" data-view="gallery" role="tabpanel" aria-labelledby="tab-gallery">
+        <div class="page">
+          <div class="page-head">
+            <div>
+              <h2 class="page-title">Showcase hub</h2>
+              <p class="page-sub" id="gallerySub">Every profile forged on this device.</p>
+            </div>
+            <button class="btn btn--ghost" type="button" id="galleryNew">Forge new profile</button>
+          </div>
+          <div class="gallery-grid" id="galleryGrid"></div>
+          <div class="empty-state" id="galleryEmpty" hidden>
+            <strong>No profiles forged yet</strong>
+            <p>Open the Builder and dial in a head blend, then hit <em>Save to Vault</em>. Cards appear here instantly.</p>
+            <button class="btn btn--primary" type="button" data-goto="builder">Open Builder</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─────────── 4. SAVED CHARACTERS VAULT ─────────── -->
+      <section class="view view--vault" id="view-vault" data-view="vault" role="tabpanel" aria-labelledby="tab-vault">
+        <div class="page">
+          <div class="page-head">
+            <div>
+              <h2 class="page-title">Vault ledger</h2>
+              <p class="page-sub" id="vaultSub">0 records · store: memory</p>
+            </div>
+            <div class="page-actions">
+              <button class="btn btn--ghost" type="button" id="exportAll">Export all</button>
+              <button class="btn btn--danger" type="button" id="purgeAll">Purge vault</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Operator</th>
+                  <th scope="col">Matrix</th>
+                  <th scope="col">Saved</th>
+                  <th scope="col">Updated</th>
+                  <th scope="col" class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vaultBody"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="vaultEmpty" hidden>
+            <strong>The ledger is empty</strong>
+            <p>Nothing has been written to the local store yet. Save a profile, or paste an exported JSON record below to import it.</p>
+          </div>
+
+          <div class="panel panel--import">
+            <div class="panel-head">
+              <span class="panel-title">import record</span>
+              <span class="panel-sub">raw json · single object or array</span>
+            </div>
+            <textarea class="importarea term-font" id="importText" rows="5" spellcheck="false" placeholder='{"name":"Halcyon Vex","config":{"headBlend":4,"blendMix":52}}'></textarea>
+            <div class="import-actions">
+              <button class="btn btn--primary" type="button" id="importRun">Import profile</button>
+              <button class="btn btn--ghost" type="button" id="importClear">Clear field</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ══════════════════ STATUS LINE ══════════════════ -->
+    <footer class="statusline">
+      <span class="status-item"><span class="dot" aria-hidden="true"></span><span id="statusStore">store: booting</span></span>
+      <span class="status-item" id="statusProfiles">0 profiles</span>
+      <span class="status-item" id="statusActive">active: none</span>
+      <span class="status-item status-item--hint">Tab / → accepts prediction · ↑↓ history</span>
+    </footer>
+  </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Confirmation dialog — native window.confirm() is stubbed inside WebView. -->
+  <div class="modal-scrim" id="modalScrim" hidden>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+      <span class="modal-head" id="modalTitle">Confirm operation</span>
+      <p class="modal-msg" id="modalBody"></p>
+      <div class="modal-actions">
+        <button class="btn btn--ghost" type="button" id="modalCancel">Cancel</button>
+        <button class="btn btn--danger" type="button" id="modalAccept">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

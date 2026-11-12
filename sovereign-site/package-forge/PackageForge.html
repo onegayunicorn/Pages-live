@@ -1,0 +1,3556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PackageForge — Unity Android Game Builder</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.294.0/dist/umd/lucide.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.0/index.css">
+<style>
+  :root {
+    --bg-0: #0a0a0f;
+    --bg-1: #111118;
+    --bg-2: #17171f;
+    --bg-3: #1e1e28;
+    --border: #262633;
+    --text: #e6e6ef;
+    --muted: #8a8a9e;
+    --accent: #7c5cff;
+    --accent-2: #4ad8ff;
+    --success: #3ddc97;
+    --warn: #ffb547;
+    --danger: #ff5c7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg-0);
+    color: var(--text);
+    margin: 0;
+    overflow: hidden;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar::-webkit-scrollbar-thumb { background: #2a2a38; border-radius: 4px; }
+  .scrollbar::-webkit-scrollbar-thumb:hover { background: #3a3a4a; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; border: 1px solid transparent;
+    white-space: nowrap; background: none; color: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #7c5cff, #5a3fff);
+    color: white;
+    box-shadow: 0 4px 14px rgba(124,92,255,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,92,255,0.45); }
+  .btn-ghost {
+    background: var(--bg-2); color: var(--text); border-color: var(--border);
+  }
+  .btn-ghost:hover { background: var(--bg-3); border-color: #3a3a4a; }
+  .btn-danger { background: rgba(255,92,122,0.12); color: var(--danger); border-color: rgba(255,92,122,0.3); }
+  .btn-danger:hover { background: rgba(255,92,122,0.2); }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px;
+    color: var(--muted); cursor: pointer; transition: all 0.15s;
+    font-size: 13.5px; font-weight: 500;
+  }
+  .nav-item:hover { background: var(--bg-2); color: var(--text); }
+  .nav-item.active {
+    background: linear-gradient(90deg, rgba(124,92,255,0.18), rgba(124,92,255,0.04));
+    color: var(--text);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .input {
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px;
+    color: var(--text); width: 100%; outline: none;
+    transition: border-color 0.15s;
+    font-family: inherit;
+  }
+  .input:focus { border-color: var(--accent); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 100px;
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .badge-success { background: rgba(61,220,151,0.12); color: var(--success); }
+  .badge-warn { background: rgba(255,181,71,0.12); color: var(--warn); }
+  .badge-danger { background: rgba(255,92,122,0.12); color: var(--danger); }
+  .badge-info { background: rgba(74,216,255,0.12); color: var(--accent-2); }
+  .badge-neutral { background: var(--bg-3); color: var(--muted); }
+  .badge-native { background: linear-gradient(135deg, rgba(124,92,255,0.2), rgba(74,216,255,0.2)); color: var(--accent-2); border: 1px solid rgba(124,92,255,0.3); }
+
+  .code-editor {
+    background: #0d0d14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow: auto;
+    position: relative;
+  }
+  .code-editor textarea {
+    background: transparent; border: none; outline: none;
+    color: #e6e6ef; width: 100%; height: 100%;
+    padding: 14px; resize: none;
+    font-family: inherit; font-size: inherit; line-height: inherit;
+    tab-size: 2;
+  }
+
+  .preview-frame {
+    background: white;
+    border-radius: 22px;
+    width: 100%; height: 100%;
+    border: none;
+  }
+
+  .phone-mockup {
+    width: 220px; height: 440px;
+    background: #000;
+    border-radius: 32px;
+    padding: 12px;
+    border: 2px solid #2a2a38;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    position: relative;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .phone-mockup.landscape { width: 440px; height: 220px; }
+  .phone-mockup.shake { animation: shake 0.4s; }
+  .phone-mockup.vibrate { animation: vibrate 0.3s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px) rotate(-1deg); }
+    75% { transform: translateX(4px) rotate(1deg); }
+  }
+  @keyframes vibrate {
+    0%, 100% { transform: translate(0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(2px, -1px); }
+    60% { transform: translate(-1px, 2px); }
+    80% { transform: translate(1px, -2px); }
+  }
+  .phone-mockup::before {
+    content: '';
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: 60px; height: 6px; background: #1a1a22; border-radius: 100px;
+    transition: all 0.4s;
+  }
+  .phone-mockup.landscape::before {
+    top: 50%; left: 14px; transform: translateY(-50%) rotate(90deg);
+  }
+  .phone-screen {
+    background: white;
+    width: 100%; height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+  }
+
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(124,92,255,0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(124,92,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(124,92,255,0); }
+  }
+  .pulse-dot { animation: pulse-ring 2s infinite; }
+
+  .view { display: none; height: 100%; }
+  .view.active { display: flex; }
+
+  .progress-bar {
+    height: 6px; background: var(--bg-3); border-radius: 100px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #7c5cff, #4ad8ff);
+    border-radius: 100px; transition: width 0.4s;
+  }
+
+  .log-line { font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; padding: 2px 0; }
+  .log-info { color: var(--accent-2); }
+  .log-success { color: var(--success); }
+  .log-warn { color: var(--warn); }
+  .log-error { color: var(--danger); }
+  .log-muted { color: var(--muted); }
+
+  .file-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-radius: 6px;
+    cursor: pointer; font-size: 13px;
+    transition: background 0.1s;
+  }
+  .file-item:hover { background: var(--bg-2); }
+  .file-item.active { background: rgba(124,92,255,0.15); color: var(--accent-2); }
+
+  .stage-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .stage-row:last-child { border-bottom: none; }
+
+  .stage-dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  select.input {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8a9e' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px); z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.2s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .toast {
+    background: var(--bg-2); border: 1px solid var(--border);
+    padding: 12px 16px; border-radius: 10px;
+    font-size: 13px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    animation: slideUp 0.3s ease;
+    max-width: 360px;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .toggle {
+    width: 36px; height: 20px; border-radius: 100px;
+    background: var(--bg-3); position: relative;
+    cursor: pointer; transition: background 0.2s;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+  .toggle::after {
+    content: ''; position: absolute;
+    top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.2s;
+  }
+  .toggle.on { background: var(--accent); border-color: var(--accent); }
+  .toggle.on::after { left: 18px; background: white; }
+
+  .dropdown {
+    position: absolute;
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    min-width: 280px;
+    z-index: 40;
+    overflow: hidden;
+    animation: dropIn 0.15s;
+  }
+  @keyframes dropIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .dropdown-item {
+    padding: 10px 14px; font-size: 13px;
+    cursor: pointer; display: flex; align-items: center; gap: 10px;
+    transition: background 0.1s;
+  }
+  .dropdown-item:hover { background: var(--bg-2); }
+  .dropdown-divider { height: 1px; background: var(--border); }
+
+  .console-line {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; line-height: 1.6;
+    padding: 2px 10px;
+    border-bottom: 1px solid rgba(38,38,51,0.5);
+  }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,92,255,0.05);
+  }
+
+  .context-menu {
+    position: fixed;
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    z-index: 60;
+    padding: 4px;
+    min-width: 180px;
+  }
+
+  /* Native-specific */
+  .native-gradient {
+    background: linear-gradient(135deg, rgba(124,92,255,0.15), rgba(74,216,255,0.08));
+    border: 1px solid rgba(124,92,255,0.25);
+  }
+  .api-card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .api-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .api-card.unsupported { opacity: 0.5; cursor: not-allowed; }
+  .api-card.unsupported:hover { transform: none; border-color: var(--border); }
+
+  .bridge-call {
+    background: var(--bg-2);
+    border-left: 3px solid var(--accent);
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    margin-bottom: 6px;
+    animation: slideIn 0.3s;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .permission-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    transition: background 0.15s;
+  }
+  .permission-row:hover { background: var(--bg-2); }
+
+  .plugin-card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    transition: all 0.2s;
+  }
+  .plugin-card:hover { border-color: var(--accent); }
+  .plugin-card.installed { border-color: var(--success); }
+
+  .sensor-bar {
+    height: 4px;
+    background: var(--bg-3);
+    border-radius: 100px;
+    overflow: hidden;
+    position: relative;
+  }
+  .sensor-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #7c5cff, #4ad8ff);
+    border-radius: 100px;
+    transition: width 0.2s;
+  }
+</style>
+</head>
+<body>
+
+<div class="flex h-screen w-screen">
+  <!-- Sidebar -->
+  <aside class="w-60 flex-shrink-0 border-r border-[#262633] bg-[#0c0c12] flex flex-col">
+    <div class="p-4 border-b border-[#262633] flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, #7c5cff, #4ad8ff);">
+        <i data-lucide="package" class="w-4 h-4 text-white"></i>
+      </div>
+      <div>
+        <div class="font-semibold text-sm">PackageForge</div>
+        <div class="text-[10px] text-[#8a8a9e] uppercase tracking-wider">Unity Builder</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-0.5 overflow-y-auto scrollbar">
+      <div class="text-[10px] uppercase tracking-wider text-[#8a8a9e] px-3 pt-2 pb-1.5 font-semibold">Workspace</div>
+      <div class="nav-item" data-view="dashboard">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-item" data-view="projects">
+        <i data-lucide="folder" class="w-4 h-4"></i>
+        <span>Projects</span>
+        <span class="ml-auto text-[10px] bg-[#262633] px-1.5 py-0.5 rounded" id="project-count">4</span>
+      </div>
+      <div class="nav-item" data-view="editor">
+        <i data-lucide="code-2" class="w-4 h-4"></i>
+        <span>Editor</span>
+      </div>
+      <div class="nav-item" data-view="assets">
+        <i data-lucide="image" class="w-4 h-4"></i>
+        <span>Assets</span>
+      </div>
+
+      <div class="text-[10px] uppercase tracking-wider text-[#8a8a9e] px-3 pt-4 pb-1.5 font-semibold">Build</div>
+      <div class="nav-item" data-view="builds">
+        <i data-lucide="hammer" class="w-4 h-4"></i>
+        <span>Builds</span>
+      </div>
+      <div class="nav-item" data-view="artifacts">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>Artifacts</span>
+      </div>
+      <div class="nav-item active" data-view="native">
+        <i data-lucide="cpu" class="w-4 h-4"></i>
+        <span>Native</span>
+        <span class="ml-auto badge badge-native" style="padding: 1px 6px; font-size: 9px;">NEW</span>
+      </div>
+      <div class="nav-item" data-view="templates">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        <span>Templates</span>
+      </div>
+
+      <div class="text-[10px] uppercase tracking-wider text-[#8a8a9e] px-3 pt-4 pb-1.5 font-semibold">System</div>
+      <div class="nav-item" data-view="runtime">
+        <i data-lucide="server" class="w-4 h-4"></i>
+        <span>Runtime</span>
+        <span class="ml-auto w-1.5 h-1.5 rounded-full bg-[#3ddc97] pulse-dot"></span>
+      </div>
+      <div class="nav-item" data-view="settings">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+        <span>Settings</span>
+      </div>
+    </nav>
+
+    <div class="p-3 border-t border-[#262633]">
+      <div class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[#17171f] cursor-pointer relative" id="user-menu-btn">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold" style="background: linear-gradient(135deg, #ff5c7a, #ffb547);">
+          AK
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium truncate">Alex Kim</div>
+          <div class="text-[10px] text-[#8a8a9e] truncate">Pro Workspace</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-[#8a8a9e]"></i>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+    <!-- Top bar -->
+    <header class="h-14 border-b border-[#262633] bg-[#0c0c12]/80 backdrop-blur flex items-center px-5 gap-4 flex-shrink-0">
+      <div class="flex items-center gap-2 text-sm">
+        <span class="text-[#8a8a9e]">Workspace</span>
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-[#8a8a9e]"></i>
+        <span id="breadcrumb-current" class="font-medium">Native</span>
+      </div>
+      <div class="flex-1"></div>
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a9e]"></i>
+        <input id="global-search" class="input pl-9 w-64" placeholder="Search projects, builds, APIs..." />
+        <div id="search-results" class="dropdown hidden" style="top: 44px; right: 0; left: 0; width: 360px;"></div>
+      </div>
+      <button class="btn btn-ghost relative" id="notif-btn">
+        <i data-lucide="bell" class="w-4 h-4"></i>
+        <span id="notif-badge" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#ff5c7a] text-[10px] flex items-center justify-center font-bold">3</span>
+      </button>
+      <div id="notif-dropdown" class="dropdown hidden" style="top: 50px; right: 80px; width: 340px;"></div>
+      <button class="btn btn-primary" onclick="openNewProjectModal()">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        New Project
+      </button>
+    </header>
+
+    <!-- Views -->
+    <div class="flex-1 overflow-hidden relative">
+      <!-- DASHBOARD -->
+      <div id="view-dashboard" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="mb-6">
+            <h1 class="text-2xl font-bold mb-1">Welcome back, Alex</h1>
+            <p class="text-sm text-[#8a8a9e]">Here's what's happening in your workspace today.</p>
+          </div>
+          <div class="grid grid-cols-4 gap-4 mb-6" id="stats-grid"></div>
+          <div class="grid grid-cols-3 gap-4">
+            <div class="col-span-2 card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm">Recent Projects</h3>
+                <button class="text-xs text-[#7c5cff] hover:underline" onclick="switchView('projects')">View all</button>
+              </div>
+              <div class="p-2" id="recent-projects"></div>
+            </div>
+            <div class="card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm">Build Queue</h3>
+                <button class="text-xs text-[#7c5cff] hover:underline" onclick="switchView('builds')">View</button>
+              </div>
+              <div class="p-4 space-y-3" id="build-queue"></div>
+            </div>
+          </div>
+          <div class="mt-6">
+            <h3 class="font-semibold text-sm mb-3">Quick Actions</h3>
+            <div class="grid grid-cols-4 gap-3">
+              <button class="card p-4 text-left hover:border-[#7c5cff] transition-colors" onclick="openNewProjectModal()">
+                <i data-lucide="plus-circle" class="w-5 h-5 text-[#7c5cff] mb-2"></i>
+                <div class="text-sm font-medium">New Project</div>
+                <div class="text-xs text-[#8a8a9e] mt-0.5">Start from template</div>
+              </button>
+              <button class="card p-4 text-left hover:border-[#7c5cff] transition-colors" onclick="switchView('editor')">
+                <i data-lucide="code" class="w-5 h-5 text-[#4ad8ff] mb-2"></i>
+                <div class="text-sm font-medium">Open Editor</div>
+                <div class="text-xs text-[#8a8a9e] mt-0.5">HTML/CSS/JS</div>
+              </button>
+              <button class="card p-4 text-left hover:border-[#7c5cff] transition-colors native-gradient" onclick="switchView('native')">
+                <i data-lucide="cpu" class="w-5 h-5 text-[#7c5cff] mb-2"></i>
+                <div class="text-sm font-medium">Native APIs</div>
+                <div class="text-xs text-[#8a8a9e] mt-0.5">Device integration</div>
+              </button>
+              <button class="card p-4 text-left hover:border-[#7c5cff] transition-colors" onclick="switchView('builds'); setTimeout(startBuild, 300)">
+                <i data-lucide="play" class="w-5 h-5 text-[#3ddc97] mb-2"></i>
+                <div class="text-sm font-medium">Start Build</div>
+                <div class="text-xs text-[#8a8a9e] mt-0.5">Generate APK/AAB</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROJECTS -->
+      <div id="view-projects" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="text-2xl font-bold">Projects</h1>
+              <p class="text-sm text-[#8a8a9e]">Manage your HTML games and Android builds.</p>
+            </div>
+            <div class="flex gap-2">
+              <div class="relative">
+                <button class="btn btn-ghost" id="filter-btn"><i data-lucide="filter" class="w-4 h-4"></i>Filter</button>
+                <div id="filter-dropdown" class="dropdown hidden" style="top: 42px; right: 0; width: 220px;">
+                  <div class="p-3 text-xs font-semibold text-[#8a8a9e] uppercase">Status</div>
+                  <div class="dropdown-item" data-filter="all"><i data-lucide="layers" class="w-4 h-4"></i>All</div>
+                  <div class="dropdown-item" data-filter="Built"><i data-lucide="check-circle" class="w-4 h-4 text-[#3ddc97]"></i>Built</div>
+                  <div class="dropdown-item" data-filter="Building"><i data-lucide="loader" class="w-4 h-4 text-[#ffb547]"></i>Building</div>
+                  <div class="dropdown-item" data-filter="Draft"><i data-lucide="file-text" class="w-4 h-4 text-[#4ad8ff]"></i>Draft</div>
+                </div>
+              </div>
+              <div class="relative">
+                <button class="btn btn-ghost" id="sort-btn"><i data-lucide="sort-asc" class="w-4 h-4"></i>Sort</button>
+                <div id="sort-dropdown" class="dropdown hidden" style="top: 42px; right: 0; width: 220px;">
+                  <div class="p-3 text-xs font-semibold text-[#8a8a9e] uppercase">Sort by</div>
+                  <div class="dropdown-item" data-sort="updated"><i data-lucide="clock" class="w-4 h-4"></i>Last updated</div>
+                  <div class="dropdown-item" data-sort="name"><i data-lucide="type" class="w-4 h-4"></i>Name</div>
+                  <div class="dropdown-item" data-sort="created"><i data-lucide="calendar" class="w-4 h-4"></i>Date created</div>
+                </div>
+              </div>
+              <button class="btn btn-primary" onclick="openNewProjectModal()"><i data-lucide="plus" class="w-4 h-4"></i>New Project</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-4" id="projects-grid"></div>
+        </div>
+      </div>
+
+      <!-- EDITOR -->
+      <div id="view-editor" class="view flex-col">
+        <div class="flex-1 flex min-h-0">
+          <div class="w-52 border-r border-[#262633] bg-[#0c0c12] flex flex-col">
+            <div class="p-3 border-b border-[#262633] flex items-center justify-between">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#8a8a9e]">Files</div>
+              <div class="flex gap-1">
+                <button class="text-[#8a8a9e] hover:text-white" onclick="openNewFileModal()" title="New file"><i data-lucide="file-plus" class="w-3.5 h-3.5"></i></button>
+                <button class="text-[#8a8a9e] hover:text-white" onclick="document.getElementById('file-upload-input').click()" title="Upload file"><i data-lucide="upload" class="w-3.5 h-3.5"></i></button>
+                <input type="file" id="file-upload-input" class="hidden" accept=".html,.css,.js,.json,.png,.jpg,.jpeg,.gif,.svg,.mp3,.wav,.ogg,.ttf,.woff" multiple />
+              </div>
+            </div>
+            <div class="flex-1 overflow-y-auto scrollbar p-2 text-sm" id="file-tree"></div>
+            <div class="p-3 border-t border-[#262633] space-y-2">
+              <button class="btn btn-ghost w-full justify-center" onclick="switchView('native')">
+                <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                Native APIs
+              </button>
+              <button class="btn btn-ghost w-full justify-center" onclick="switchView('assets')">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                Manage assets
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col min-w-0">
+            <div class="h-10 border-b border-[#262633] bg-[#0c0c12] flex items-center px-2 gap-1" id="editor-tabs"></div>
+            <div class="flex-1 flex min-h-0">
+              <div class="flex-1 flex flex-col min-w-0 border-r border-[#262633]">
+                <div id="code-editors" class="flex-1 relative"></div>
+                <div class="h-8 border-t border-[#262633] bg-[#0c0c12] flex items-center px-3 text-[11px] text-[#8a8a9e] gap-4">
+                  <span id="cursor-pos">Ln 1, Col 1</span>
+                  <span>UTF-8</span>
+                  <span id="editor-lang">HTML</span>
+                  <div class="flex-1"></div>
+                  <span id="save-status" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#3ddc97]"></span>Saved</span>
+                </div>
+              </div>
+
+              <div class="w-[420px] flex flex-col bg-[#0c0c12]">
+                <div class="h-10 border-b border-[#262633] flex items-center px-3 gap-2">
+                  <i data-lucide="smartphone" class="w-4 h-4 text-[#8a8a9e]"></i>
+                  <span class="text-xs font-medium">Device Preview</span>
+                  <div class="flex-1"></div>
+                  <button class="text-[#8a8a9e] hover:text-white" onclick="runPreview()" title="Refresh"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i></button>
+                  <button class="text-[#8a8a9e] hover:text-white" onclick="toggleOrientation()" title="Rotate"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i></button>
+                  <button class="text-[#7c5cff] hover:text-[#9d82ff]" onclick="switchView('native')" title="Native APIs"><i data-lucide="cpu" class="w-3.5 h-3.5"></i></button>
+                  <button class="text-[#8a8a9e] hover:text-white" onclick="toggleConsole()" title="Console"><i data-lucide="terminal" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="flex-1 flex items-center justify-center p-4 bg-[#0a0a0f] overflow-hidden">
+                  <div class="phone-mockup" id="phone-mockup">
+                    <div class="phone-screen">
+                      <iframe id="preview-frame" class="preview-frame" srcdoc=""></iframe>
+                    </div>
+                  </div>
+                </div>
+                <div id="console-panel" class="hidden border-t border-[#262633] bg-[#0a0a0f]" style="height: 160px;">
+                  <div class="h-7 border-b border-[#262633] flex items-center px-2 gap-1">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-[#8a8a9e]">Console</span>
+                    <div class="flex-1"></div>
+                    <button class="text-[10px] text-[#8a8a9e] hover:text-white px-2" onclick="clearConsole()">Clear</button>
+                  </div>
+                  <div class="overflow-y-auto scrollbar" style="height: calc(100% - 28px);" id="console-output">
+                    <div class="console-line text-[#8a8a9e]">Console ready. Output from preview will appear here.</div>
+                  </div>
+                </div>
+                <div class="h-10 border-t border-[#262633] flex items-center px-3 gap-2">
+                  <span class="text-[10px] text-[#8a8a9e]" id="device-size">375 × 667</span>
+                  <div class="flex-1"></div>
+                  <button class="btn btn-ghost text-xs py-1 px-2" onclick="saveCode()"><i data-lucide="save" class="w-3 h-3"></i>Save</button>
+                  <button class="btn btn-primary text-xs py-1 px-3" onclick="switchView('builds'); setTimeout(startBuild, 300)">
+                    <i data-lucide="hammer" class="w-3 h-3"></i>Build APK
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ASSETS -->
+      <div id="view-assets" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="text-2xl font-bold">Assets</h1>
+              <p class="text-sm text-[#8a8a9e]">Images, audio, fonts and other resources for your game.</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-ghost" id="view-grid-btn"><i data-lucide="grid-3x3" class="w-4 h-4"></i>Grid</button>
+              <button class="btn btn-ghost" id="view-list-btn"><i data-lucide="list" class="w-4 h-4"></i>List</button>
+              <button class="btn btn-primary" onclick="document.getElementById('asset-upload-input').click()"><i data-lucide="upload" class="w-4 h-4"></i>Upload</button>
+              <input type="file" id="asset-upload-input" class="hidden" accept="image/*,audio/*,font/*,.ttf,.woff,.wav,.mp3,.ogg" multiple />
+            </div>
+          </div>
+          <div class="upload-zone mb-6" id="asset-drop-zone">
+            <i data-lucide="upload-cloud" class="w-10 h-10 text-[#7c5cff] mx-auto mb-2"></i>
+            <div class="text-sm font-medium">Drop files here or click to upload</div>
+            <div class="text-xs text-[#8a8a9e] mt-1">PNG, JPG, MP3, WAV, TTF · Max 10 MB per file</div>
+          </div>
+          <div id="assets-container"></div>
+          <div class="mt-6 card p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-sm">Storage</h3>
+              <span class="text-xs text-[#8a8a9e]" id="storage-label">0 MB of 100 MB used</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width: 0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NATIVE INTEGRATION -->
+      <div id="view-native" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <!-- Header -->
+          <div class="mb-6 flex items-start justify-between">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <h1 class="text-2xl font-bold">Native App Integration</h1>
+                <span class="badge badge-native">Unity WebView Bridge</span>
+              </div>
+              <p class="text-sm text-[#8a8a9e]">Connect your HTML game to Android device features through the Unity native bridge.</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-ghost" onclick="showBridgeDocs()"><i data-lucide="book-open" class="w-4 h-4"></i>Docs</button>
+              <button class="btn btn-primary" onclick="testAllApis()"><i data-lucide="zap" class="w-4 h-4"></i>Test all APIs</button>
+            </div>
+          </div>
+
+          <!-- Native Stats -->
+          <div class="grid grid-cols-4 gap-4 mb-6">
+            <div class="card p-4 native-gradient">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Available APIs</div>
+                <i data-lucide="cpu" class="w-4 h-4 text-[#7c5cff]"></i>
+              </div>
+              <div class="text-2xl font-bold" id="native-api-count">0</div>
+              <div class="text-xs text-[#3ddc97] mt-1" id="native-api-supported">Detecting...</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Active Plugins</div>
+                <i data-lucide="puzzle" class="w-4 h-4 text-[#4ad8ff]"></i>
+              </div>
+              <div class="text-2xl font-bold" id="native-plugin-count">0</div>
+              <div class="text-xs text-[#8a8a9e] mt-1">of 8 available</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Permissions</div>
+                <i data-lucide="shield" class="w-4 h-4 text-[#3ddc97]"></i>
+              </div>
+              <div class="text-2xl font-bold" id="native-perm-count">0</div>
+              <div class="text-xs text-[#8a8a9e] mt-1">declared in manifest</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Bridge Calls</div>
+                <i data-lucide="activity" class="w-4 h-4 text-[#ffb547]"></i>
+              </div>
+              <div class="text-2xl font-bold" id="native-call-count">0</div>
+              <div class="text-xs text-[#8a8a9e] mt-1">this session</div>
+            </div>
+          </div>
+
+          <!-- Device APIs -->
+          <div class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-base flex items-center gap-2">
+                <i data-lucide="smartphone" class="w-5 h-5 text-[#7c5cff]"></i>
+                Device APIs
+              </h2>
+              <span class="text-xs text-[#8a8a9e]">Live detection · Click to test</span>
+            </div>
+            <div class="grid grid-cols-4 gap-3" id="device-apis-grid"></div>
+          </div>
+
+          <!-- Unity Bridge + Live playground -->
+          <div class="grid grid-cols-2 gap-4 mb-6">
+            <!-- Bridge API Reference -->
+            <div class="card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm flex items-center gap-2">
+                  <i data-lucide="link-2" class="w-4 h-4 text-[#7c5cff]"></i>
+                  Unity Bridge API
+                </h3>
+                <span class="badge badge-info">window.UnityBridge</span>
+              </div>
+              <div class="p-4 space-y-2 max-h-[400px] overflow-y-auto scrollbar" id="bridge-api-list"></div>
+            </div>
+
+            <!-- Live Playground -->
+            <div class="card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm flex items-center gap-2">
+                  <i data-lucide="play-circle" class="w-4 h-4 text-[#3ddc97]"></i>
+                  Live Playground
+                </h3>
+                <button class="text-xs text-[#8a8a9e] hover:text-white" onclick="clearBridgeLog()">Clear</button>
+              </div>
+              <div class="p-4">
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('vibrate', 100)">
+                    <i data-lucide="vibrate" class="w-3 h-3"></i>Vibrate
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('haptic', 'heavy')">
+                    <i data-lucide="hand" class="w-3 h-3"></i>Haptic
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('orientation', 'landscape')">
+                    <i data-lucide="rotate-cw" class="w-3 h-3"></i>Rotate
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('toast', 'Hello from Unity!')">
+                    <i data-lucide="message-square" class="w-3 h-3"></i>Toast
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('save', ['score', '1500'])">
+                    <i data-lucide="save" class="w-3 h-3"></i>Save
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('load', 'score')">
+                    <i data-lucide="download" class="w-3 h-3"></i>Load
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('share', 'Check out my game!')">
+                    <i data-lucide="share-2" class="w-3 h-3"></i>Share
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('clipboard', 'Copied text')">
+                    <i data-lucide="clipboard" class="w-3 h-3"></i>Clipboard
+                  </button>
+                  <button class="btn btn-ghost text-xs justify-center" onclick="testBridge('fullscreen')">
+                    <i data-lucide="maximize" class="w-3 h-3"></i>Fullscreen
+                  </button>
+                </div>
+                <div class="bg-[#0a0a0f] rounded-lg p-3 h-[260px] overflow-y-auto scrollbar mono text-[11px]" id="bridge-log">
+                  <div class="log-line log-muted">Bridge monitor ready. Click a button above to test.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Native Plugins -->
+          <div class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-base flex items-center gap-2">
+                <i data-lucide="puzzle" class="w-5 h-5 text-[#4ad8ff]"></i>
+                Native Plugins
+              </h2>
+              <button class="btn btn-ghost text-xs" onclick="showPluginManager()"><i data-lucide="settings" class="w-3 h-3"></i>Manage</button>
+            </div>
+            <div class="grid grid-cols-4 gap-3" id="plugins-grid"></div>
+          </div>
+
+          <!-- Permissions Manifest -->
+          <div class="grid grid-cols-2 gap-4">
+            <div class="card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-[#3ddc97]"></i>
+                  Android Permissions
+                </h3>
+                <button class="text-xs text-[#7c5cff] hover:underline" onclick="editManifest()">Edit manifest</button>
+              </div>
+              <div class="p-2 max-h-[360px] overflow-y-auto scrollbar" id="permissions-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+                <h3 class="font-semibold text-sm flex items-center gap-2">
+                  <i data-lucide="file-code" class="w-4 h-4 text-[#ff5370]"></i>
+                  AndroidManifest.xml
+                </h3>
+                <button class="text-xs text-[#7c5cff] hover:underline" onclick="copyManifest()">Copy</button>
+              </div>
+              <div class="p-3 bg-[#0a0a0f] mono text-[11px] overflow-x-auto scrollbar max-h-[320px]" id="manifest-preview"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUILDS -->
+      <div id="view-builds" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="text-2xl font-bold">Builds</h1>
+              <p class="text-sm text-[#8a8a9e]">Monitor and manage your Android build pipeline.</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-ghost" onclick="refreshBuilds()"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Refresh</button>
+              <button class="btn btn-primary" onclick="startBuild()"><i data-lucide="play" class="w-4 h-4"></i>Start Build</button>
+            </div>
+          </div>
+          <div id="active-build-container"></div>
+          <div class="card">
+            <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+              <h3 class="font-semibold text-sm">Build History</h3>
+              <span class="text-xs text-[#8a8a9e]" id="build-count">0 builds</span>
+            </div>
+            <div id="build-history"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARTIFACTS -->
+      <div id="view-artifacts" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="text-2xl font-bold">Artifacts</h1>
+              <p class="text-sm text-[#8a8a9e]">Downloadable APK and AAB files from your builds.</p>
+            </div>
+            <button class="btn btn-ghost" onclick="downloadAllArtifacts()"><i data-lucide="download" class="w-4 h-4"></i>Download all</button>
+          </div>
+          <div class="grid grid-cols-2 gap-4" id="artifacts-grid"></div>
+          <div class="mt-6 card p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-sm">Artifact Storage</h3>
+              <span class="text-xs text-[#8a8a9e]" id="artifact-storage-label">0 MB of 10 GB used</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="artifact-storage-bar" style="width: 0%"></div></div>
+            <div class="text-xs text-[#8a8a9e] mt-2">Artifacts are retained for 90 days. Signed release builds are kept indefinitely.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TEMPLATES -->
+      <div id="view-templates" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="mb-6">
+            <h1 class="text-2xl font-bold">Templates</h1>
+            <p class="text-sm text-[#8a8a9e]">Start your HTML game from a ready-made template.</p>
+          </div>
+          <div class="grid grid-cols-3 gap-4" id="templates-grid"></div>
+        </div>
+      </div>
+
+      <!-- RUNTIME -->
+      <div id="view-runtime" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-7xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="text-2xl font-bold">Runtime Status</h1>
+              <p class="text-sm text-[#8a8a9e]">Unity build environment and worker health.</p>
+            </div>
+            <button class="btn btn-ghost" onclick="refreshRuntime()"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Refresh</button>
+          </div>
+          <div class="grid grid-cols-3 gap-4 mb-6" id="runtime-grid"></div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="card">
+              <div class="p-4 border-b border-[#262633]"><h3 class="font-semibold text-sm">Android Build Tools</h3></div>
+              <div class="p-4 space-y-3">
+                <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Android SDK</span><span class="mono text-xs">v34.0.0</span></div>
+                <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Android NDK</span><span class="mono text-xs">r26b</span></div>
+                <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">OpenJDK</span><span class="mono text-xs">17.0.9</span></div>
+                <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Gradle</span><span class="mono text-xs">8.4</span></div>
+                <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Build Tools</span><span class="mono text-xs">34.0.0</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="p-4 border-b border-[#262633]"><h3 class="font-semibold text-sm">Worker Queue</h3></div>
+              <div class="p-4 space-y-3" id="worker-stats"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="view-settings" class="view overflow-y-auto scrollbar">
+        <div class="p-6 max-w-4xl mx-auto">
+          <div class="mb-6">
+            <h1 class="text-2xl font-bold">Settings</h1>
+            <p class="text-sm text-[#8a8a9e]">Configure your workspace and build preferences.</p>
+          </div>
+          <div class="space-y-4">
+            <div class="card p-5">
+              <h3 class="font-semibold mb-4">Workspace</h3>
+              <div class="grid grid-cols-2 gap-4">
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Workspace name</label><input class="input" id="set-workspace-name" value="Alex's Game Studio" /></div>
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Default package prefix</label><input class="input" id="set-package-prefix" value="com.alexkim" /></div>
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Default Unity version</label>
+                  <select class="input" id="set-unity-version"><option>Unity 2022 LTS</option><option>Unity 2023 LTS</option><option>Unity 6</option></select>
+                </div>
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Default build profile</label>
+                  <select class="input" id="set-build-profile"><option>Development</option><option>Testing</option><option>Release</option></select>
+                </div>
+              </div>
+            </div>
+            <div class="card p-5">
+              <h3 class="font-semibold mb-4">Android Signing</h3>
+              <div class="grid grid-cols-2 gap-4 mb-4">
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Keystore alias</label><input class="input" id="set-keystore-alias" value="release-key" /></div>
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Key algorithm</label>
+                  <select class="input" id="set-key-algo"><option>RSA 2048</option><option>RSA 4096</option><option>ECDSA P-256</option></select>
+                </div>
+              </div>
+              <div class="bg-[#17171f] rounded-lg p-3 text-xs text-[#8a8a9e] flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#3ddc97]"></i>
+                <span>Release signing keys are stored encrypted on our servers and never exposed to build workers.</span>
+              </div>
+            </div>
+            <div class="card p-5">
+              <h3 class="font-semibold mb-4">Unity Cloud Build</h3>
+              <div class="flex items-center justify-between p-3 bg-[#17171f] rounded-lg mb-3">
+                <div>
+                  <div class="text-sm font-medium">Unity Cloud Build integration</div>
+                  <div class="text-xs text-[#8a8a9e]">Submit builds to Unity's hosted build service</div>
+                </div>
+                <div class="toggle on" data-toggle="cloud-build" onclick="toggleSwitch(this)"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">API key</label><input class="input mono" id="set-api-key" type="password" value="ucb_1234567890abcdef" /></div>
+                <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Organization ID</label><input class="input mono" id="set-org-id" value="org-8f3a2c1b" /></div>
+              </div>
+            </div>
+            <div class="card p-5">
+              <h3 class="font-semibold mb-4">Security</h3>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div><div class="text-sm font-medium">Secret redaction in logs</div><div class="text-xs text-[#8a8a9e]">Automatically mask API keys and tokens</div></div>
+                  <div class="toggle on" data-toggle="secret-redaction" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div><div class="text-sm font-medium">Artifact hash verification</div><div class="text-xs text-[#8a8a9e]">Verify SHA256 for all build outputs</div></div>
+                  <div class="toggle on" data-toggle="hash-verify" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div><div class="text-sm font-medium">Isolated workspaces</div><div class="text-xs text-[#8a8a9e]">Run each build in a fresh sandbox</div></div>
+                  <div class="toggle on" data-toggle="isolated" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div><div class="text-sm font-medium">Auto-preview on save</div><div class="text-xs text-[#8a8a9e]">Refresh preview when you save code</div></div>
+                  <div class="toggle on" data-toggle="auto-preview" onclick="toggleSwitch(this)"></div>
+                </div>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-primary" onclick="saveSettings()"><i data-lucide="save" class="w-4 h-4"></i>Save changes</button>
+              <button class="btn btn-ghost" onclick="resetSettings()">Reset to defaults</button>
+              <div class="flex-1"></div>
+              <button class="btn btn-danger" onclick="confirmClearData()"><i data-lucide="trash-2" class="w-4 h-4"></i>Clear all data</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Modals -->
+<div id="modal-new-project" class="modal-backdrop hidden">
+  <div class="card w-[560px] max-h-[90vh] overflow-y-auto scrollbar">
+    <div class="p-5 border-b border-[#262633] flex items-center justify-between">
+      <h2 class="font-semibold">Create new project</h2>
+      <button onclick="closeModal('modal-new-project')" class="text-[#8a8a9e] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Project name *</label><input id="np-name" class="input" placeholder="My Awesome Game" /></div>
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Package name *</label><input id="np-package" class="input mono" placeholder="com.example.mygame" /></div>
+        <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Unity version</label>
+          <select class="input" id="np-unity"><option>Unity 2022 LTS</option><option>Unity 2023 LTS</option><option>Unity 6</option></select>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-[#8a8a9e] mb-2 block">Choose a template</label>
+        <div class="grid grid-cols-3 gap-2" id="template-picker"></div>
+      </div>
+      <div class="bg-[#17171f] rounded-lg p-3">
+        <div class="text-xs font-semibold mb-2 flex items-center gap-2"><i data-lucide="smartphone" class="w-3.5 h-3.5"></i>Android configuration</div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div><label class="text-[#8a8a9e] block mb-1">Version name</label><input class="input" id="np-version-name" value="1.0.0" /></div>
+          <div><label class="text-[#8a8a9e] block mb-1">Version code</label><input class="input" id="np-version-code" type="number" value="1" /></div>
+          <div><label class="text-[#8a8a9e] block mb-1">Min SDK</label>
+            <select class="input" id="np-minsdk"><option value="22">22 (Android 5.1)</option><option value="24">24 (Android 7.0)</option><option value="26">26 (Android 8.0)</option></select>
+          </div>
+          <div><label class="text-[#8a8a9e] block mb-1">Orientation</label>
+            <select class="input" id="np-orientation"><option>Portrait</option><option>Landscape</option><option>Auto-rotate</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="p-5 border-t border-[#262633] flex justify-end gap-2">
+      <button class="btn btn-ghost" onclick="closeModal('modal-new-project')">Cancel</button>
+      <button class="btn btn-primary" onclick="createProject()"><i data-lucide="plus" class="w-4 h-4"></i>Create project</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-new-file" class="modal-backdrop hidden">
+  <div class="card w-[420px]">
+    <div class="p-5 border-b border-[#262633] flex items-center justify-between">
+      <h2 class="font-semibold">New file</h2>
+      <button onclick="closeModal('modal-new-file')" class="text-[#8a8a9e] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">File name</label><input id="nf-name" class="input mono" placeholder="utils.js" /></div>
+      <div><label class="text-xs text-[#8a8a9e] mb-1.5 block">Type</label>
+        <select class="input" id="nf-type"><option value="js">JavaScript (.js)</option><option value="css">Stylesheet (.css)</option><option value="html">HTML (.html)</option><option value="json">JSON (.json)</option></select>
+      </div>
+    </div>
+    <div class="p-5 border-t border-[#262633] flex justify-end gap-2">
+      <button class="btn btn-ghost" onclick="closeModal('modal-new-file')">Cancel</button>
+      <button class="btn btn-primary" onclick="createNewFile()"><i data-lucide="plus" class="w-4 h-4"></i>Create</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-confirm" class="modal-backdrop hidden">
+  <div class="card w-[420px]">
+    <div class="p-5 border-b border-[#262633] flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-[#ff5c7a]/15 flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-[#ff5c7a]"></i>
+      </div>
+      <h2 class="font-semibold" id="confirm-title">Are you sure?</h2>
+    </div>
+    <div class="p-5"><p class="text-sm text-[#8a8a9e]" id="confirm-message">This action cannot be undone.</p></div>
+    <div class="p-5 border-t border-[#262633] flex justify-end gap-2">
+      <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">Cancel</button>
+      <button class="btn btn-danger" id="confirm-action">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-bridge-docs" class="modal-backdrop hidden">
+  <div class="card w-[720px] max-h-[85vh] flex flex-col">
+    <div class="p-5 border-b border-[#262633] flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="book-open" class="w-5 h-5 text-[#7c5cff]"></i>
+        <h2 class="font-semibold">Unity Bridge Documentation</h2>
+      </div>
+      <button onclick="closeModal('modal-bridge-docs')" class="text-[#8a8a9e] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="flex-1 overflow-y-auto scrollbar p-5 space-y-4">
+      <div class="native-gradient rounded-lg p-4">
+        <div class="text-sm font-semibold mb-1">How it works</div>
+        <div class="text-xs text-[#8a8a9e]">Your HTML game runs inside a Unity WebView on Android. The <span class="mono text-[#4ad8ff]">window.UnityBridge</span> object exposes safe native methods. Calls are serialized as <span class="mono text-[#4ad8ff]">unity://</span> URLs, intercepted by the Unity C# layer, validated, and executed on the native side.</div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold mb-2">Example: Vibration</div>
+        <div class="bg-[#0a0a0f] rounded-lg p-3 mono text-[11px]">
+<span class="text-[#8a8a9e]">// Vibrate for 100ms</span>
+<span class="text-[#c792ea]">window</span>.<span class="text-[#4ad8ff]">UnityBridge</span>.<span class="text-[#ffcb6b]">vibrate</span>(<span class="text-[#f78c6c]">100</span>);
+
+<span class="text-[#8a8a9e]">// Pattern: wait 100, vibrate 200, wait 50, vibrate 100</span>
+<span class="text-[#c792ea]">window</span>.<span class="text-[#4ad8ff]">UnityBridge</span>.<span class="text-[#ffcb6b]">vibrate</span>([<span class="text-[#f78c6c]">100</span>, <span class="text-[#f78c6c]">200</span>, <span class="text-[#f78c6c]">50</span>, <span class="text-[#f78c6c]">100</span>]);
+        </div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold mb-2">Example: Save/Load</div>
+        <div class="bg-[#0a0a0f] rounded-lg p-3 mono text-[11px]">
+<span class="text-[#c792ea]">window</span>.<span class="text-[#4ad8ff]">UnityBridge</span>.<span class="text-[#ffcb6b]">save</span>(<span class="text-[#c3e88d]">'highScore'</span>, <span class="text-[#c3e88d]">'1500'</span>);
+<span class="text-[#c792ea]">window</span>.<span class="text-[#4ad8ff]">UnityBridge</span>.<span class="text-[#ffcb6b]">load</span>(<span class="text-[#c3e88d]">'highScore'</span>, (value) => {
+  <span class="text-[#c792ea]">console</span>.<span class="text-[#ffcb6b]">log</span>(<span class="text-[#c3e88d]">'Score:'</span>, value);
+});
+        </div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold mb-2">Security model</div>
+        <ul class="text-xs text-[#8a8a9e] space-y-1 list-disc pl-5">
+          <li>Only allowlisted commands are accepted</li>
+          <li>Maximum string length: 10 KB</li>
+          <li>Rate limited: 60 calls/second</li>
+          <li>No arbitrary C# method invocation</li>
+          <li>All parameters are type-validated</li>
+        </ul>
+      </div>
+    </div>
+    <div class="p-4 border-t border-[#262633] flex justify-end">
+      <button class="btn btn-primary" onclick="closeModal('modal-bridge-docs')">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div id="user-dropdown" class="dropdown hidden" style="bottom: 16px; left: 16px; width: 240px;"></div>
+<div id="context-menu" class="context-menu hidden"></div>
+<div id="toast-container" class="fixed bottom-6 right-6 flex flex-col gap-2 z-[100]"></div>
+
+<script>
+  // ============ STATE ============
+  const state = {
+    projects: [
+      { id: 'p1', name: 'Cosmic Jumper', packageName: 'com.cosmic.jumper', unityVersion: 'Unity 2022 LTS', versionName: '1.2.0', versionCode: 12, status: 'Built', updatedAt: Date.now() - 2*3600*1000, createdAt: Date.now() - 7*86400*1000, gradient: ['#7c5cff', '#4ad8ff'], icon: 'gamepad-2', description: 'A physics-based platformer with HTML5 canvas' },
+      { id: 'p2', name: 'Puzzle Quest', packageName: 'com.puzzle.quest', unityVersion: 'Unity 2023 LTS', versionName: '0.9.1', versionCode: 9, status: 'Building', updatedAt: Date.now() - 5*60*1000, createdAt: Date.now() - 14*86400*1000, gradient: ['#ff5c7a', '#ffb547'], icon: 'puzzle', description: 'Match-3 puzzle game with 50 levels' },
+      { id: 'p3', name: 'Speed Runner', packageName: 'com.speed.runner', unityVersion: 'Unity 6', versionName: '0.1.0', versionCode: 1, status: 'Draft', updatedAt: Date.now() - 86400*1000, createdAt: Date.now() - 2*86400*1000, gradient: ['#3ddc97', '#4ad8ff'], icon: 'zap', description: 'Endless runner with procedural generation' },
+      { id: 'p4', name: "Archer's Path", packageName: 'com.archer.path', unityVersion: 'Unity 2022 LTS', versionName: '2.0.0', versionCode: 20, status: 'Built', updatedAt: Date.now() - 3*86400*1000, createdAt: Date.now() - 30*86400*1000, gradient: ['#ffb547', '#ff5c7a'], icon: 'target', description: 'Medieval archery game with physics' }
+    ],
+    builds: [
+      { id: 'b23', projectId: 'p2', number: 23, profile: 'Release', status: 'Building', progress: 67, stage: 'BUILDING_ANDROID', startedAt: Date.now() - 120*1000, duration: null },
+      { id: 'b22', projectId: 'p1', number: 22, profile: 'Release', status: 'Completed', progress: 100, stage: 'COMPLETED', startedAt: Date.now() - 2*3600*1000, duration: 252 },
+      { id: 'b21', projectId: 'p1', number: 21, profile: 'Development', status: 'Completed', progress: 100, stage: 'COMPLETED', startedAt: Date.now() - 5*3600*1000, duration: 228 },
+      { id: 'b15', projectId: 'p4', number: 15, profile: 'Release', status: 'Completed', progress: 100, stage: 'COMPLETED', startedAt: Date.now() - 3*86400*1000, duration: 303 },
+      { id: 'b13', projectId: 'p3', number: 13, profile: 'Development', status: 'Failed', progress: 78, stage: 'BUILDING_ANDROID', startedAt: Date.now() - 4*86400*1000, duration: 187, error: 'IL2CPP compilation failed' },
+      { id: 'b20', projectId: 'p2', number: 20, profile: 'Testing', status: 'Completed', progress: 100, stage: 'COMPLETED', startedAt: Date.now() - 5*86400*1000, duration: 271 }
+    ],
+    artifacts: [
+      { id: 'a1', buildId: 'b22', projectId: 'p1', name: 'CosmicJumper-v1.2.0.apk', type: 'apk', size: 18.4, sha256: 'a3f8c921...e4b7c291', createdAt: Date.now() - 2*3600*1000, signed: true, profile: 'Release' },
+      { id: 'a2', buildId: 'b15', projectId: 'p4', name: 'ArchersPath-v2.0.0.aab', type: 'aab', size: 22.1, sha256: 'b7e2d145...f9c3d418', createdAt: Date.now() - 3*86400*1000, signed: true, profile: 'Release' },
+      { id: 'a3', buildId: 'b21', projectId: 'p1', name: 'CosmicJumper-v1.1.0-debug.apk', type: 'apk', size: 17.9, sha256: 'c4d1e892...a7b5f321', createdAt: Date.now() - 5*3600*1000, signed: false, profile: 'Development' },
+      { id: 'a4', buildId: 'b20', projectId: 'p2', name: 'PuzzleQuest-v0.8.0.apk', type: 'apk', size: 19.2, sha256: 'd9f3a174...b2c8e543', createdAt: Date.now() - 5*86400*1000, signed: false, profile: 'Testing' }
+    ],
+    assets: [
+      { id: 'as1', name: 'player.png', kind: 'image', size: 24, width: 128, height: 128, dataUrl: null, color: ['#7c5cff', '#4ad8ff'] },
+      { id: 'as2', name: 'enemy.png', kind: 'image', size: 12, width: 64, height: 64, dataUrl: null, color: ['#ff5c7a', '#ffb547'] },
+      { id: 'as3', name: 'background.jpg', kind: 'image', size: 180, width: 1920, height: 1080, dataUrl: null, color: ['#3ddc97', '#4ad8ff'] },
+      { id: 'as4', name: 'bgm.mp3', kind: 'audio', size: 2100, dataUrl: null, color: null },
+      { id: 'as5', name: 'jump.wav', kind: 'audio', size: 48, dataUrl: null, color: null },
+      { id: 'as6', name: 'PressStart2P.ttf', kind: 'font', size: 56, dataUrl: null, color: null },
+      { id: 'as7', name: 'coin.png', kind: 'image', size: 4, width: 32, height: 32, dataUrl: null, color: ['#ffb547', '#ff5c7a'] },
+      { id: 'as8', name: 'icon.png', kind: 'image', size: 92, width: 512, height: 512, dataUrl: null, color: ['#4ad8ff', '#7c5cff'] }
+    ],
+    files: {
+      'index.html': { type: 'html', content: `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Cosmic Jumper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="800" height="600"></canvas>
+  <div id="ui">
+    <div id="score">Score: 0</div>
+    <div id="lives">♥ ♥ ♥</div>
+    <button id="vibrate-btn">Vibrate</button>
+  </div>
+  <script src="game.js"><\/script>
+</body>
+</html>` },
+      'style.css': { type: 'css', content: `* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: linear-gradient(180deg, #0a0a2e 0%, #1a1a4e 100%);
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+}
+
+#game {
+  display: block;
+  margin: 0 auto;
+  background: #000;
+  image-rendering: pixelated;
+}
+
+#ui {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  color: white;
+  font-size: 24px;
+  font-weight: bold;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+
+#lives { color: #ff5c7a; }
+
+#vibrate-btn {
+  padding: 8px 16px;
+  background: #7c5cff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#vibrate-btn:active {
+  background: #5a3fff;
+}` },
+      'game.js': { type: 'js', content: `const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+let player = { x: 400, y: 500, vy: 0, jumping: false };
+let score = 0;
+let platforms = [];
+
+for (let i = 0; i < 8; i++) {
+  platforms.push({
+    x: Math.random() * 700,
+    y: i * 80,
+    w: 80,
+    h: 12
+  });
+}
+
+function update() {
+  player.vy += 0.5;
+  player.y += player.vy;
+
+  platforms.forEach(p => {
+    if (player.vy > 0 &&
+        player.x > p.x && player.x < p.x + p.w &&
+        player.y > p.y && player.y < p.y + p.h) {
+      player.vy = -12;
+      score += 10;
+      scoreEl.textContent = 'Score: ' + score;
+      console.log('Jump! Score:', score);
+      
+      // NATIVE: Vibrate on jump
+      if (window.UnityBridge) {
+        window.UnityBridge.vibrate(50);
+      } else if (navigator.vibrate) {
+        navigator.vibrate(50);
+      }
+    }
+  });
+
+  if (player.y > 600) {
+    player.y = 500;
+    player.vy = 0;
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 800, 600);
+
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 50; i++) {
+    ctx.fillRect((i * 37) % 800, (i * 71) % 600, 2, 2);
+  }
+
+  platforms.forEach(p => {
+    ctx.fillStyle = '#7c5cff';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  });
+
+  ctx.fillStyle = '#4ad8ff';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, 15, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && player.y >= 490) {
+    player.vy = -12;
+  }
+});
+
+// Native vibrate button
+document.getElementById('vibrate-btn').addEventListener('click', () => {
+  if (window.UnityBridge) {
+    window.UnityBridge.vibrate([50, 30, 50]);
+    window.UnityBridge.toast('Vibrated!');
+  } else if (navigator.vibrate) {
+    navigator.vibrate([50, 30, 50]);
+  }
+});
+
+loop();
+console.log('Game initialized with native bridge');
+console.log('UnityBridge available:', !!window.UnityBridge);` }
+    },
+    currentProject: 'p1',
+    currentFile: 'index.html',
+    openTabs: ['index.html', 'style.css', 'game.js'],
+    settings: {
+      workspaceName: "Alex's Game Studio",
+      packagePrefix: 'com.alexkim',
+      unityVersion: 'Unity 2022 LTS',
+      buildProfile: 'Development',
+      keystoreAlias: 'release-key',
+      keyAlgo: 'RSA 2048',
+      apiKey: 'ucb_1234567890abcdef',
+      orgId: 'org-8f3a2c1b',
+      toggles: { 'cloud-build': true, 'secret-redaction': true, 'hash-verify': true, 'isolated': true, 'auto-preview': true }
+    },
+    notifications: [
+      { id: 'n1', type: 'success', title: 'Build #22 completed', message: 'CosmicJumper-v1.2.0.apk ready', time: Date.now() - 2*3600*1000, read: false },
+      { id: 'n2', type: 'warn', title: 'Build #13 failed', message: 'IL2CPP compilation error', time: Date.now() - 4*86400*1000, read: false },
+      { id: 'n3', type: 'info', title: 'Native integration ready', message: 'Unity WebView bridge configured', time: Date.now() - 86400*1000, read: false }
+    ],
+    currentFilter: 'all',
+    currentSort: 'updated',
+    assetView: 'grid',
+    selectedTemplate: 'platformer',
+    buildInterval: null,
+    landscape: false,
+    consoleOpen: false,
+    consoleLogs: [],
+    // Native integration state
+    native: {
+      callCount: 0,
+      bridgeLog: [],
+      deviceApis: {},
+      installedPlugins: ['admob', 'analytics'],
+      permissions: {
+        'INTERNET': { required: true, enabled: true, description: 'Network access for analytics and ads' },
+        'VIBRATE': { required: false, enabled: true, description: 'Haptic feedback on game events' },
+        'ACCESS_NETWORK_STATE': { required: false, enabled: true, description: 'Check connectivity for ads' },
+        'WRITE_EXTERNAL_STORAGE': { required: false, enabled: false, description: 'Save game data to device' },
+        'CAMERA': { required: false, enabled: false, description: 'AR features and QR scanning' },
+        'ACCESS_FINE_LOCATION': { required: false, enabled: false, description: 'Location-based gameplay' },
+        'RECORD_AUDIO': { required: false, enabled: false, description: 'Voice chat features' },
+        'POST_NOTIFICATIONS': { required: false, enabled: true, description: 'Push notifications' }
+      }
+    }
+  };
+
+  // Native plugins catalog
+  const nativePlugins = {
+    admob: { name: 'Google AdMob', icon: 'megaphone', color: '#4285F4', description: 'Banner, interstitial, and rewarded ads', category: 'Monetization', installed: true },
+    analytics: { name: 'Firebase Analytics', icon: 'bar-chart-3', color: '#FFA000', description: 'Events, funnels, and user properties', category: 'Analytics', installed: true },
+    iap: { name: 'Unity IAP', icon: 'shopping-cart', color: '#3ddc97', description: 'In-app purchases and subscriptions', category: 'Monetization', installed: false },
+    push: { name: 'Firebase Cloud Messaging', icon: 'bell', color: '#ff5c7a', description: 'Push notifications and messaging', category: 'Engagement', installed: false },
+    crashlytics: { name: 'Firebase Crashlytics', icon: 'bug', color: '#ffb547', description: 'Crash reporting and analytics', category: 'Stability', installed: false },
+    gamepad: { name: 'Unity Input System', icon: 'gamepad-2', color: '#7c5cff', description: 'Controller and gamepad support', category: 'Input', installed: false },
+    ar: { name: 'AR Foundation', icon: 'scan', color: '#4ad8ff', description: 'Augmented reality features', category: 'AR/VR', installed: false },
+    sharing: { name: 'Native Share', icon: 'share-2', color: '#c792ea', description: 'Share to social apps', category: 'Social', installed: false }
+  };
+
+  // Unity Bridge API reference
+  const bridgeApis = [
+    { name: 'vibrate', signature: 'vibrate(ms: number | number[])', desc: 'Trigger device vibration', category: 'Haptics', icon: 'vibrate' },
+    { name: 'haptic', signature: 'haptic(strength: "light" | "medium" | "heavy")', desc: 'Trigger haptic feedback', category: 'Haptics', icon: 'hand' },
+    { name: 'toast', signature: 'toast(message: string, duration?: number)', desc: 'Show native toast message', category: 'UI', icon: 'message-square' },
+    { name: 'orientation', signature: 'orientation(mode: "portrait" | "landscape" | "auto")', desc: 'Change screen orientation', category: 'Display', icon: 'rotate-cw' },
+    { name: 'fullscreen', signature: 'fullscreen(enabled: boolean)', desc: 'Toggle fullscreen mode', category: 'Display', icon: 'maximize' },
+    { name: 'brightness', signature: 'brightness(level: 0-1)', desc: 'Set screen brightness', category: 'Display', icon: 'sun' },
+    { name: 'save', signature: 'save(key: string, value: string)', desc: 'Persist data to device storage', category: 'Storage', icon: 'save' },
+    { name: 'load', signature: 'load(key: string, callback: fn)', desc: 'Load persisted data', category: 'Storage', icon: 'download' },
+    { name: 'share', signature: 'share(text: string, url?: string)', desc: 'Native share sheet', category: 'Social', icon: 'share-2' },
+    { name: 'clipboard', signature: 'clipboard(text: string)', desc: 'Copy to clipboard', category: 'System', icon: 'clipboard' },
+    { name: 'battery', signature: 'battery(callback: fn)', desc: 'Get battery level and status', category: 'System', icon: 'battery' },
+    { name: 'network', signature: 'network(callback: fn)', desc: 'Get network type and status', category: 'System', icon: 'wifi' },
+    { name: 'openUrl', signature: 'openUrl(url: string)', desc: 'Open URL in browser', category: 'System', icon: 'external-link' },
+    { name: 'exit', signature: 'exit()', desc: 'Close the application', category: 'System', icon: 'x-circle' }
+  ];
+
+  // Device APIs (Web API detection)
+  const deviceApiDefs = [
+    { id: 'vibration', name: 'Vibration', icon: 'vibrate', check: () => 'vibrate' in navigator, test: () => { navigator.vibrate?.([50, 30, 50]); triggerPhoneEffect('vibrate'); } },
+    { id: 'battery', name: 'Battery', icon: 'battery', check: () => 'getBattery' in navigator, test: async () => { const b = await navigator.getBattery(); showToast(`Battery: ${Math.round(b.level*100)}% ${b.charging ? '(charging)' : ''}`, 'info'); } },
+    { id: 'geolocation', name: 'Geolocation', icon: 'map-pin', check: () => 'geolocation' in navigator, test: () => { navigator.geolocation.getCurrentPosition(p => showToast(`Location: ${p.coords.latitude.toFixed(2)}, ${p.coords.longitude.toFixed(2)}`, 'info'), e => showToast('Location denied', 'warn')); } },
+    { id: 'orientation', name: 'Orientation', icon: 'rotate-cw', check: () => 'orientation' in screen, test: () => showToast(`Orientation: ${screen.orientation?.type || 'unknown'}`, 'info') },
+    { id: 'gamepad', name: 'Gamepad', icon: 'gamepad-2', check: () => 'getGamepads' in navigator, test: () => { const gp = navigator.getGamepads(); showToast(gp[0] ? `Gamepad: ${gp[0].id}` : 'No gamepad connected', gp[0] ? 'info' : 'warn'); } },
+    { id: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth', check: () => 'bluetooth' in navigator, test: () => showToast('Bluetooth API available', 'info') },
+    { id: 'usb', name: 'WebUSB', icon: 'usb', check: () => 'usb' in navigator, test: () => showToast('WebUSB API available', 'info') },
+    { id: 'nfc', name: 'WebNFC', icon: 'smartphone', check: () => 'NDEFReader' in window, test: () => showToast('WebNFC API available', 'info') },
+    { id: 'camera', name: 'Camera', icon: 'camera', check: () => !!navigator.mediaDevices?.getUserMedia, test: () => showToast('Camera API available', 'info') },
+    { id: 'microphone', name: 'Microphone', icon: 'mic', check: () => !!navigator.mediaDevices?.getUserMedia, test: () => showToast('Microphone API available', 'info') },
+    { id: 'fullscreen', name: 'Fullscreen', icon: 'maximize', check: () => 'fullscreenEnabled' in document, test: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); } },
+    { id: 'wakeLock', name: 'Wake Lock', icon: 'moon', check: () => 'wakeLock' in navigator, test: () => showToast('Wake Lock API available', 'info') }
+  ];
+
+  const templates = {
+    platformer: {
+      name: 'Platformer Starter', icon: 'gamepad-2', gradient: ['#7c5cff', '#4ad8ff'],
+      description: 'Canvas-based platformer with physics, levels, and scoring',
+      tags: ['HTML5', 'Canvas', 'Physics'],
+      html: `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Platformer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="800" height="600"></canvas>
+  <div id="ui">
+    <div id="score">Score: 0</div>
+    <div id="lives">♥ ♥ ♥</div>
+  </div>
+  <script src="game.js"><\/script>
+</body>
+</html>`,
+      css: `* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #0a0a2e 0%, #1a1a4e 100%);
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+}
+#game { display: block; margin: 0 auto; background: #000; }
+#ui {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 40px; color: white;
+  font-size: 24px; font-weight: bold;
+}
+#lives { color: #ff5c7a; }`,
+      js: `const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let player = { x: 400, y: 500, vy: 0 };
+let score = 0;
+let platforms = [];
+for (let i = 0; i < 8; i++) {
+  platforms.push({ x: Math.random() * 700, y: i * 80, w: 80, h: 12 });
+}
+function update() {
+  player.vy += 0.5;
+  player.y += player.vy;
+  platforms.forEach(p => {
+    if (player.vy > 0 && player.x > p.x && player.x < p.x + p.w && player.y > p.y && player.y < p.y + p.h) {
+      player.vy = -12;
+      score += 10;
+      document.getElementById('score').textContent = 'Score: ' + score;
+      // Native haptic feedback
+      if (window.UnityBridge) window.UnityBridge.haptic('light');
+      else if (navigator.vibrate) navigator.vibrate(30);
+    }
+  });
+  if (player.y > 600) { player.y = 500; player.vy = 0; }
+}
+function draw() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 50; i++) ctx.fillRect((i*37)%800, (i*71)%600, 2, 2);
+  platforms.forEach(p => { ctx.fillStyle = '#7c5cff'; ctx.fillRect(p.x, p.y, p.w, p.h); });
+  ctx.fillStyle = '#4ad8ff';
+  ctx.beginPath(); ctx.arc(player.x, player.y, 15, 0, Math.PI * 2); ctx.fill();
+}
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+document.addEventListener('keydown', e => { if (e.code === 'Space' && player.y >= 490) player.vy = -12; });
+loop();
+console.log('Platformer loaded with native haptics');`
+    },
+    puzzle: {
+      name: 'Match-3 Puzzle', icon: 'puzzle', gradient: ['#ff5c7a', '#ffb547'],
+      description: 'Classic match-3 game with animations and power-ups',
+      tags: ['HTML5', 'DOM', 'Animations'],
+      html: `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Puzzle</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <div id="game"></div>
+  <div id="score">Score: 0</div>
+  <script src="game.js"><\/script>
+</body></html>`,
+      css: `* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: linear-gradient(135deg, #ff5c7a, #ffb547); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: system-ui; }
+#game { display: grid; grid-template-columns: repeat(8, 50px); gap: 4px; padding: 20px; background: rgba(0,0,0,0.3); border-radius: 12px; }
+.cell { width: 50px; height: 50px; border-radius: 8px; cursor: pointer; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; font-size: 24px; color: white; }
+.cell:hover { transform: scale(1.1); }
+#score { color: white; font-size: 32px; font-weight: bold; margin-top: 20px; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }`,
+      js: `const colors = ['#ff5c7a', '#ffb547', '#4ad8ff', '#3ddc97', '#7c5cff'];
+const emojis = ['🔴', '🟠', '🔵', '🟢', '🟣'];
+const game = document.getElementById('game');
+let score = 0;
+for (let i = 0; i < 64; i++) {
+  const idx = Math.floor(Math.random() * 5);
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.style.background = colors[idx];
+  cell.textContent = emojis[idx];
+  cell.onclick = () => {
+    cell.style.transform = 'scale(0.8)';
+    setTimeout(() => cell.style.transform = '', 200);
+    score += 1;
+    document.getElementById('score').textContent = 'Score: ' + score;
+    if (window.UnityBridge) window.UnityBridge.haptic('light');
+  };
+  game.appendChild(cell);
+}
+console.log('Puzzle loaded');`
+    },
+    runner: {
+      name: 'Endless Runner', icon: 'zap', gradient: ['#3ddc97', '#4ad8ff'],
+      description: 'Procedurally generated runner with obstacles and coins',
+      tags: ['Canvas', 'Procedural'],
+      html: `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Runner</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <canvas id="game" width="800" height="400"></canvas>
+  <div id="score">Distance: 0m</div>
+  <script src="game.js"><\/script>
+</body></html>`,
+      css: `* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: linear-gradient(180deg, #1a4a3a 0%, #0a2a1a 100%); overflow: hidden; font-family: system-ui; }
+#game { display: block; margin: 0 auto; background: #2a5a4a; }
+#score { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); color: white; font-size: 28px; font-weight: bold; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }`,
+      js: `const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let player = { x: 100, y: 300, vy: 0, jumping: false };
+let obstacles = [];
+let distance = 0;
+let speed = 5;
+function spawn() { if (Math.random() < 0.02) obstacles.push({ x: 800, y: 330, w: 30, h: 40 }); }
+function update() {
+  player.vy += 0.8;
+  player.y += player.vy;
+  if (player.y >= 300) { player.y = 300; player.vy = 0; player.jumping = false; }
+  obstacles.forEach(o => o.x -= speed);
+  obstacles = obstacles.filter(o => o.x > -50);
+  distance += 0.1;
+  document.getElementById('score').textContent = 'Distance: ' + Math.floor(distance) + 'm';
+}
+function draw() {
+  ctx.fillStyle = '#2a5a4a'; ctx.fillRect(0, 0, 800, 400);
+  ctx.fillStyle = '#1a3a2a'; ctx.fillRect(0, 370, 800, 30);
+  ctx.fillStyle = '#3ddc97'; ctx.fillRect(player.x, player.y, 30, 40);
+  ctx.fillStyle = '#ff5c7a';
+  obstacles.forEach(o => ctx.fillRect(o.x, o.y, o.w, o.h));
+}
+function loop() { spawn(); update(); draw(); requestAnimationFrame(loop); }
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !player.jumping) {
+    player.vy = -15;
+    player.jumping = true;
+    if (window.UnityBridge) window.UnityBridge.vibrate(30);
+  }
+});
+loop();
+console.log('Runner loaded');`
+    },
+    topdown: {
+      name: 'Top-Down Adventure', icon: 'map', gradient: ['#ffb547', '#ff5c7a'],
+      description: 'Tile-based top-down game with NPCs and inventory',
+      tags: ['Tilemap', 'Sprites'],
+      html: `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Adventure</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <canvas id="game" width="640" height="480"></canvas>
+  <script src="game.js"><\/script>
+</body></html>`,
+      css: `* { margin: 0; padding: 0; }
+body { background: #1a1a2e; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: system-ui; }
+#game { background: #2a4a2a; image-rendering: pixelated; border: 2px solid #3a3a4a; }`,
+      js: `const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const TILE = 32;
+let player = { x: 5, y: 5 };
+const map = [];
+for (let y = 0; y < 15; y++) {
+  map[y] = [];
+  for (let x = 0; x < 20; x++) map[y][x] = Math.random() < 0.1 ? 1 : 0;
+}
+function draw() {
+  for (let y = 0; y < 15; y++) {
+    for (let x = 0; x < 20; x++) {
+      ctx.fillStyle = map[y][x] ? '#4a3a2a' : '#3a5a3a';
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    }
+  }
+  ctx.fillStyle = '#ffcb6b';
+  ctx.fillRect(player.x * TILE, player.y * TILE, TILE, TILE);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp' && player.y > 0) player.y--;
+  if (e.key === 'ArrowDown' && player.y < 14) player.y++;
+  if (e.key === 'ArrowLeft' && player.x > 0) player.x--;
+  if (e.key === 'ArrowRight' && player.x < 19) player.x++;
+  draw();
+});
+draw();
+console.log('Adventure loaded');`
+    },
+    card: {
+      name: 'Card Game', icon: 'layers', gradient: ['#4ad8ff', '#7c5cff'],
+      description: 'Deck-building card game with drag-and-drop mechanics',
+      tags: ['DOM', 'Drag & Drop'],
+      html: `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Cards</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <div id="hand"></div>
+  <div id="info">Click a card to play</div>
+  <script src="game.js"><\/script>
+</body></html>`,
+      css: `* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: linear-gradient(135deg, #4ad8ff, #7c5cff); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; font-family: system-ui; }
+#hand { display: flex; gap: 16px; }
+.card { width: 120px; height: 180px; background: white; border-radius: 12px; cursor: pointer; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; font-size: 48px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.card:hover { transform: translateY(-20px) rotate(-5deg); }
+#info { color: white; font-size: 20px; font-weight: bold; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }`,
+      js: `const cards = ['⚔️', '🛡️', '🏹', '🔮', '💎'];
+const hand = document.getElementById('hand');
+cards.forEach(c => {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.textContent = c;
+  el.onclick = () => {
+    document.getElementById('info').textContent = 'Played: ' + c;
+    el.style.transform = 'translateY(-100px) scale(0.5)';
+    el.style.opacity = '0';
+    if (window.UnityBridge) window.UnityBridge.haptic('medium');
+    setTimeout(() => el.remove(), 300);
+  };
+  hand.appendChild(el);
+});
+console.log('Cards loaded');`
+    },
+    idle: {
+      name: 'Idle Clicker', icon: 'trending-up', gradient: ['#ff5c7a', '#7c5cff'],
+      description: 'Incremental game with upgrades, prestige, and saves',
+      tags: ['LocalStorage', 'UI'],
+      html: `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Clicker</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <div id="coin">💰</div>
+  <div id="count">0</div>
+  <div id="per-sec">0 / sec</div>
+  <button id="upgrade">Buy Generator (10)</button>
+  <script src="game.js"><\/script>
+</body></html>`,
+      css: `* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: linear-gradient(135deg, #ff5c7a, #7c5cff); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; font-family: system-ui; color: white; }
+#coin { font-size: 120px; cursor: pointer; transition: transform 0.1s; user-select: none; }
+#coin:active { transform: scale(0.9); }
+#count { font-size: 48px; font-weight: bold; }
+#per-sec { font-size: 16px; opacity: 0.8; }
+#upgrade { padding: 12px 24px; background: rgba(255,255,255,0.2); border: 2px solid white; color: white; border-radius: 100px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+#upgrade:hover { background: rgba(255,255,255,0.3); }`,
+      js: `let coins = 0;
+let perSec = 0;
+let cost = 10;
+const countEl = document.getElementById('count');
+const perSecEl = document.getElementById('per-sec');
+document.getElementById('coin').onclick = () => {
+  coins += 1;
+  countEl.textContent = Math.floor(coins);
+  if (window.UnityBridge) window.UnityBridge.save('coins', String(Math.floor(coins)));
+};
+document.getElementById('upgrade').onclick = () => {
+  if (coins >= cost) {
+    coins -= cost;
+    perSec += 1;
+    cost = Math.floor(cost * 1.5);
+    document.getElementById('upgrade').textContent = 'Buy Generator (' + cost + ')';
+    countEl.textContent = Math.floor(coins);
+    perSecEl.textContent = perSec + ' / sec';
+    if (window.UnityBridge) window.UnityBridge.haptic('heavy');
+  }
+};
+setInterval(() => {
+  coins += perSec / 10;
+  countEl.textContent = Math.floor(coins);
+}, 100);
+console.log('Clicker loaded');`
+    }
+  };
+
+  // ============ UTILS ============
+  function uid() { return 'id-' + Math.random().toString(36).slice(2, 10); }
+  function timeAgo(ts) {
+    const s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s/60) + 'm ago';
+    if (s < 86400) return Math.floor(s/3600) + 'h ago';
+    return Math.floor(s/86400) + 'd ago';
+  }
+  function formatDuration(sec) {
+    if (!sec) return '—';
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m + 'm ' + s.toString().padStart(2, '0') + 's';
+  }
+  function fakeSha256() {
+    const chars = '0123456789abcdef';
+    let a = '', b = '';
+    for (let i = 0; i < 4; i++) { a += chars[Math.floor(Math.random()*16)]; b += chars[Math.floor(Math.random()*16)]; }
+    return a + '...' + b;
+  }
+
+  // ============ TOAST ============
+  function showToast(message, type = 'info', duration = 2500) {
+    const colors = { success: '#3ddc97', warn: '#ffb547', danger: '#ff5c7a', info: '#4ad8ff' };
+    const icons = { success: 'check-circle', warn: 'alert-triangle', danger: 'x-circle', info: 'info' };
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4" style="color: ${colors[type]}"></i><span>${message}</span>`;
+    document.getElementById('toast-container').appendChild(toast);
+    lucide.createIcons();
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(20px)';
+      toast.style.transition = 'all 0.3s';
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  }
+
+  // ============ MODAL ============
+  function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  function openNewProjectModal() {
+    document.getElementById('np-name').value = '';
+    document.getElementById('np-package').value = '';
+    renderTemplatePicker();
+    openModal('modal-new-project');
+    setTimeout(() => document.getElementById('np-name').focus(), 100);
+  }
+  function openNewFileModal() {
+    document.getElementById('nf-name').value = '';
+    openModal('modal-new-file');
+    setTimeout(() => document.getElementById('nf-name').focus(), 100);
+  }
+  function confirmAction(title, message, onConfirm) {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-message').textContent = message;
+    const btn = document.getElementById('confirm-action');
+    const newBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(newBtn, btn);
+    newBtn.onclick = () => { onConfirm(); closeModal('modal-confirm'); };
+    openModal('modal-confirm');
+  }
+
+  // ============ VIEW SWITCHING ============
+  const viewNames = {
+    dashboard: 'Dashboard', projects: 'Projects', editor: 'Editor',
+    assets: 'Assets', builds: 'Builds', artifacts: 'Artifacts',
+    native: 'Native', templates: 'Templates', runtime: 'Runtime', settings: 'Settings'
+  };
+  function switchView(view) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + view).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const navItem = document.querySelector(`.nav-item[data-view="${view}"]`);
+    if (navItem) navItem.classList.add('active');
+    document.getElementById('breadcrumb-current').textContent = viewNames[view] || view;
+    closeAllDropdowns();
+    if (view === 'dashboard') renderDashboard();
+    if (view === 'projects') renderProjects();
+    if (view === 'editor') renderEditor();
+    if (view === 'assets') renderAssets();
+    if (view === 'native') renderNative();
+    if (view === 'builds') renderBuilds();
+    if (view === 'artifacts') renderArtifacts();
+    if (view === 'templates') renderTemplates();
+    if (view === 'runtime') renderRuntime();
+    if (view === 'settings') loadSettingsForm();
+  }
+
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => switchView(item.dataset.view));
+  });
+
+  // ============ DROPDOWNS ============
+  function closeAllDropdowns() {
+    document.querySelectorAll('.dropdown').forEach(d => d.classList.add('hidden'));
+    document.getElementById('context-menu').classList.add('hidden');
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.dropdown') && !e.target.closest('#notif-btn') && !e.target.closest('#filter-btn') && !e.target.closest('#sort-btn') && !e.target.closest('#user-menu-btn') && !e.target.closest('#global-search')) {
+      closeAllDropdowns();
+    }
+  });
+
+  document.getElementById('notif-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById('notif-dropdown');
+    const isOpen = !dd.classList.contains('hidden');
+    closeAllDropdowns();
+    if (!isOpen) {
+      renderNotifications();
+      dd.classList.remove('hidden');
+      state.notifications.forEach(n => n.read = true);
+      updateNotifBadge();
+    }
+  });
+
+  function updateNotifBadge() {
+    const unread = state.notifications.filter(n => !n.read).length;
+    const badge = document.getElementById('notif-badge');
+    badge.textContent = unread;
+    badge.style.display = unread > 0 ? 'flex' : 'none';
+  }
+
+  function renderNotifications() {
+    const dd = document.getElementById('notif-dropdown');
+    const colors = { success: '#3ddc97', warn: '#ffb547', danger: '#ff5c7a', info: '#4ad8ff' };
+    const icons = { success: 'check-circle', warn: 'alert-triangle', danger: 'x-circle', info: 'info' };
+    dd.innerHTML = `
+      <div class="p-3 border-b border-[#262633] flex items-center justify-between">
+        <div class="font-semibold text-sm">Notifications</div>
+        <button class="text-xs text-[#7c5cff] hover:underline" onclick="clearNotifications()">Clear all</button>
+      </div>
+      <div class="max-h-[400px] overflow-y-auto scrollbar">
+        ${state.notifications.length === 0 ? '<div class="p-6 text-center text-sm text-[#8a8a9e]">No notifications</div>' :
+          state.notifications.map(n => `
+            <div class="dropdown-item" style="align-items: flex-start; padding: 12px 14px;">
+              <i data-lucide="${icons[n.type]}" class="w-4 h-4 flex-shrink-0 mt-0.5" style="color: ${colors[n.type]}"></i>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium">${n.title}</div>
+                <div class="text-xs text-[#8a8a9e] mt-0.5">${n.message}</div>
+                <div class="text-[10px] text-[#8a8a9e] mt-1">${timeAgo(n.time)}</div>
+              </div>
+            </div>
+          `).join('')}
+      </div>
+    `;
+    lucide.createIcons();
+  }
+
+  function clearNotifications() {
+    state.notifications = [];
+    updateNotifBadge();
+    renderNotifications();
+    showToast('Notifications cleared', 'success');
+  }
+
+  document.getElementById('user-menu-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById('user-dropdown');
+    const isOpen = !dd.classList.contains('hidden');
+    closeAllDropdowns();
+    if (!isOpen) {
+      dd.innerHTML = `
+        <div class="p-3 border-b border-[#262633]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold" style="background: linear-gradient(135deg, #ff5c7a, #ffb547);">AK</div>
+            <div>
+              <div class="text-sm font-medium">Alex Kim</div>
+              <div class="text-xs text-[#8a8a9e]">alex@packageforge.dev</div>
+            </div>
+          </div>
+        </div>
+        <div class="dropdown-item" onclick="switchView('settings')"><i data-lucide="settings" class="w-4 h-4"></i>Settings</div>
+        <div class="dropdown-item" onclick="switchView('native')"><i data-lucide="cpu" class="w-4 h-4"></i>Native Integration</div>
+        <div class="dropdown-item" onclick="exportData()"><i data-lucide="download" class="w-4 h-4"></i>Export workspace data</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item" onclick="showToast('Signed out (demo)', 'info')"><i data-lucide="log-out" class="w-4 h-4"></i>Sign out</div>
+      `;
+      lucide.createIcons();
+      dd.classList.remove('hidden');
+    }
+  });
+
+  document.getElementById('filter-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById('filter-dropdown');
+    const isOpen = !dd.classList.contains('hidden');
+    closeAllDropdowns();
+    if (!isOpen) dd.classList.remove('hidden');
+  });
+  document.querySelectorAll('#filter-dropdown .dropdown-item').forEach(item => {
+    item.addEventListener('click', () => {
+      state.currentFilter = item.dataset.filter;
+      document.getElementById('filter-dropdown').classList.add('hidden');
+      renderProjects();
+      showToast('Filter: ' + item.dataset.filter, 'info');
+    });
+  });
+
+  document.getElementById('sort-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById('sort-dropdown');
+    const isOpen = !dd.classList.contains('hidden');
+    closeAllDropdowns();
+    if (!isOpen) dd.classList.remove('hidden');
+  });
+  document.querySelectorAll('#sort-dropdown .dropdown-item').forEach(item => {
+    item.addEventListener('click', () => {
+      state.currentSort = item.dataset.sort;
+      document.getElementById('sort-dropdown').classList.add('hidden');
+      renderProjects();
+      showToast('Sorted by ' + item.dataset.sort, 'info');
+    });
+  });
+
+  const searchInput = document.getElementById('global-search');
+  const searchResults = document.getElementById('search-results');
+  searchInput.addEventListener('focus', () => { if (searchInput.value.trim()) performSearch(); });
+  searchInput.addEventListener('input', () => {
+    if (searchInput.value.trim()) performSearch();
+    else searchResults.classList.add('hidden');
+  });
+  searchInput.addEventListener('blur', () => { setTimeout(() => searchResults.classList.add('hidden'), 200); });
+  function performSearch() {
+    const q = searchInput.value.toLowerCase().trim();
+    if (!q) return;
+    const projects = state.projects.filter(p => p.name.toLowerCase().includes(q) || p.packageName.toLowerCase().includes(q));
+    const apis = bridgeApis.filter(a => a.name.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q));
+    let html = '';
+    if (projects.length) {
+      html += `<div class="p-2 text-[10px] font-semibold uppercase text-[#8a8a9e]">Projects</div>`;
+      projects.slice(0, 3).forEach(p => {
+        html += `<div class="dropdown-item" onclick="openProject('${p.id}')"><i data-lucide="folder" class="w-4 h-4 text-[#7c5cff]"></i>${p.name}<span class="ml-auto text-xs text-[#8a8a9e]">${p.status}</span></div>`;
+      });
+    }
+    if (apis.length) {
+      html += `<div class="p-2 text-[10px] font-semibold uppercase text-[#8a8a9e]">Native APIs</div>`;
+      apis.slice(0, 4).forEach(a => {
+        html += `<div class="dropdown-item" onclick="switchView('native')"><i data-lucide="${a.icon}" class="w-4 h-4 text-[#4ad8ff]"></i>${a.name}<span class="ml-auto text-xs text-[#8a8a9e]">${a.category}</span></div>`;
+      });
+    }
+    if (!html) html = '<div class="p-4 text-center text-sm text-[#8a8a9e]">No results found</div>';
+    searchResults.innerHTML = html;
+    searchResults.classList.remove('hidden');
+    lucide.createIcons();
+  }
+
+  // ============ DASHBOARD ============
+  function renderDashboard() {
+    const builtCount = state.projects.filter(p => p.status === 'Built').length;
+    const totalBuilds = state.builds.length;
+    const successfulBuilds = state.builds.filter(b => b.status === 'Completed').length;
+    const totalArtifactsSize = state.artifacts.reduce((s, a) => s + a.size, 0);
+
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Projects</div>
+          <i data-lucide="folder" class="w-4 h-4 text-[#7c5cff]"></i>
+        </div>
+        <div class="text-2xl font-bold">${state.projects.length}</div>
+        <div class="text-xs text-[#3ddc97] mt-1">${builtCount} built</div>
+      </div>
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Builds</div>
+          <i data-lucide="hammer" class="w-4 h-4 text-[#4ad8ff]"></i>
+        </div>
+        <div class="text-2xl font-bold">${totalBuilds}</div>
+        <div class="text-xs text-[#3ddc97] mt-1">${successfulBuilds} successful</div>
+      </div>
+      <div class="card p-4 native-gradient">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Native APIs</div>
+          <i data-lucide="cpu" class="w-4 h-4 text-[#7c5cff]"></i>
+        </div>
+        <div class="text-2xl font-bold">${detectSupportedApis().length}</div>
+        <div class="text-xs text-[#3ddc97] mt-1">available on device</div>
+      </div>
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">Artifacts</div>
+          <i data-lucide="package" class="w-4 h-4 text-[#3ddc97]"></i>
+        </div>
+        <div class="text-2xl font-bold">${state.artifacts.length}</div>
+        <div class="text-xs text-[#8a8a9e] mt-1">${totalArtifactsSize.toFixed(1)} MB stored</div>
+      </div>
+    `;
+
+    const recent = [...state.projects].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
+    document.getElementById('recent-projects').innerHTML = recent.map(p => `
+      <div class="file-item" onclick="openProject('${p.id}')">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, ${p.gradient[0]}, ${p.gradient[1]});">
+          <i data-lucide="${p.icon}" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-medium text-sm">${p.name}</div>
+          <div class="text-xs text-[#8a8a9e]">${p.packageName} · ${p.unityVersion}</div>
+        </div>
+        <span class="badge badge-${p.status === 'Built' ? 'success' : p.status === 'Building' ? 'warn' : 'info'}">${p.status}</span>
+        <span class="text-xs text-[#8a8a9e]">${timeAgo(p.updatedAt)}</span>
+      </div>
+    `).join('');
+
+    const activeBuilds = state.builds.filter(b => b.status === 'Building' || b.status === 'Queued');
+    const recentBuilds = state.builds.filter(b => b.status !== 'Building' && b.status !== 'Queued').slice(0, 2);
+    const all = [...activeBuilds, ...recentBuilds].slice(0, 3);
+    document.getElementById('build-queue').innerHTML = all.length === 0 ? '<div class="text-xs text-[#8a8a9e] text-center py-4">No active builds</div>' :
+      all.map(b => {
+        const p = state.projects.find(p => p.id === b.projectId);
+        const badgeClass = b.status === 'Building' ? 'warn' : b.status === 'Completed' ? 'success' : b.status === 'Failed' ? 'danger' : 'neutral';
+        return `
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="text-xs font-medium">${p?.name} #${b.number}</div>
+              <span class="badge badge-${badgeClass}">${b.status}</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width: ${b.progress}%"></div></div>
+            <div class="text-[10px] text-[#8a8a9e] mt-1">${b.status === 'Completed' ? 'Completed in ' + formatDuration(b.duration) : b.status === 'Building' ? b.stage + ' · ' + b.progress + '%' : b.status}</div>
+          </div>
+        `;
+      }).join('');
+
+    document.getElementById('project-count').textContent = state.projects.length;
+    lucide.createIcons();
+  }
+
+  // ============ PROJECTS ============
+  function renderProjects() {
+    let list = [...state.projects];
+    if (state.currentFilter !== 'all') list = list.filter(p => p.status === state.currentFilter);
+    if (state.currentSort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (state.currentSort === 'created') list.sort((a, b) => a.createdAt - b.createdAt);
+    else list.sort((a, b) => b.updatedAt - a.updatedAt);
+
+    const grid = document.getElementById('projects-grid');
+    grid.innerHTML = list.map(p => `
+      <div class="card overflow-hidden hover:border-[#7c5cff] transition-colors cursor-pointer group relative" onclick="openProject('${p.id}')" oncontextmenu="showProjectContext(event, '${p.id}')">
+        <div class="h-28 relative" style="background: linear-gradient(135deg, ${p.gradient[0]}, ${p.gradient[1]});">
+          <div class="absolute inset-0 flex items-center justify-center">
+            <i data-lucide="${p.icon}" class="w-12 h-12 text-white/80"></i>
+          </div>
+          <div class="absolute top-2 right-2"><span class="badge badge-${p.status === 'Built' ? 'success' : p.status === 'Building' ? 'warn' : 'info'}">${p.status}</span></div>
+        </div>
+        <div class="p-4">
+          <div class="font-semibold mb-1">${p.name}</div>
+          <div class="text-xs text-[#8a8a9e] mb-3">${p.description}</div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#8a8a9e]">v${p.versionName} · ${p.unityVersion}</span>
+            <span class="text-[#8a8a9e]">${timeAgo(p.updatedAt)}</span>
+          </div>
+        </div>
+      </div>
+    `).join('') + `
+      <div class="card overflow-hidden border-dashed hover:border-[#7c5cff] transition-colors cursor-pointer flex items-center justify-center min-h-[220px]" onclick="openNewProjectModal()">
+        <div class="text-center">
+          <div class="w-12 h-12 rounded-full bg-[#1e1e28] flex items-center justify-center mx-auto mb-2">
+            <i data-lucide="plus" class="w-5 h-5 text-[#7c5cff]"></i>
+          </div>
+          <div class="text-sm font-medium">Create new project</div>
+          <div class="text-xs text-[#8a8a9e] mt-0.5">Start from template or upload</div>
+        </div>
+      </div>
+    `;
+    lucide.createIcons();
+  }
+
+  function showProjectContext(e, id) {
+    e.preventDefault();
+    e.stopPropagation();
+    const menu = document.getElementById('context-menu');
+    menu.innerHTML = `
+      <div class="dropdown-item" onclick="openProject('${id}')"><i data-lucide="folder-open" class="w-4 h-4"></i>Open</div>
+      <div class="dropdown-item" onclick="duplicateProject('${id}')"><i data-lucide="copy" class="w-4 h-4"></i>Duplicate</div>
+      <div class="dropdown-item" onclick="switchView('builds'); setTimeout(startBuild, 300)"><i data-lucide="play" class="w-4 h-4"></i>Build now</div>
+      <div class="dropdown-divider"></div>
+      <div class="dropdown-item" style="color: var(--danger)" onclick="deleteProject('${id}')"><i data-lucide="trash-2" class="w-4 h-4"></i>Delete</div>
+    `;
+    menu.style.left = e.pageX + 'px';
+    menu.style.top = e.pageY + 'px';
+    menu.classList.remove('hidden');
+    lucide.createIcons();
+  }
+
+  function openProject(id) {
+    state.currentProject = id;
+    const p = state.projects.find(p => p.id === id);
+    showToast(`Opened "${p.name}"`, 'info');
+    switchView('editor');
+  }
+
+  function deleteProject(id) {
+    const p = state.projects.find(p => p.id === id);
+    confirmAction('Delete project?', `"${p.name}" and all its builds will be permanently deleted.`, () => {
+      state.projects = state.projects.filter(x => x.id !== id);
+      state.builds = state.builds.filter(b => b.projectId !== id);
+      state.artifacts = state.artifacts.filter(a => a.projectId !== id);
+      renderProjects();
+      renderDashboard();
+      showToast('Project deleted', 'success');
+    });
+  }
+
+  function duplicateProject(id) {
+    const p = state.projects.find(p => p.id === id);
+    const newP = { ...p, id: uid(), name: p.name + ' (copy)', status: 'Draft', updatedAt: Date.now(), createdAt: Date.now() };
+    state.projects.unshift(newP);
+    renderProjects();
+    showToast('Project duplicated', 'success');
+  }
+
+  function renderTemplatePicker() {
+    const picker = document.getElementById('template-picker');
+    picker.innerHTML = Object.entries(templates).map(([key, t]) => `
+      <div class="template-option p-3 rounded-lg border cursor-pointer text-center ${key === state.selectedTemplate ? 'border-[#7c5cff] bg-[#7c5cff]/10' : 'border-[#262633] hover:border-[#3a3a4a]'}" onclick="selectTemplate('${key}')">
+        <i data-lucide="${t.icon}" class="w-5 h-5 mx-auto mb-1 ${key === state.selectedTemplate ? 'text-[#7c5cff]' : 'text-[#8a8a9e]'}"></i>
+        <div class="text-xs font-medium">${t.name.split(' ')[0]}</div>
+      </div>
+    `).join('');
+    lucide.createIcons();
+  }
+
+  function selectTemplate(key) {
+    state.selectedTemplate = key;
+    renderTemplatePicker();
+  }
+
+  function createProject() {
+    const name = document.getElementById('np-name').value.trim();
+    const pkg = document.getElementById('np-package').value.trim();
+    if (!name) { showToast('Project name is required', 'warn'); return; }
+    if (!pkg || !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/.test(pkg)) {
+      showToast('Invalid package name (e.g., com.example.game)', 'warn');
+      return;
+    }
+    const tpl = templates[state.selectedTemplate] || templates.platformer;
+    const gradients = [['#7c5cff', '#4ad8ff'], ['#ff5c7a', '#ffb547'], ['#3ddc97', '#4ad8ff'], ['#ffb547', '#ff5c7a'], ['#4ad8ff', '#7c5cff']];
+    const grad = gradients[state.projects.length % gradients.length];
+    const newProject = {
+      id: uid(), name, packageName: pkg,
+      unityVersion: document.getElementById('np-unity').value,
+      versionName: document.getElementById('np-version-name').value,
+      versionCode: parseInt(document.getElementById('np-version-code').value),
+      status: 'Draft', updatedAt: Date.now(), createdAt: Date.now(),
+      gradient: grad, icon: tpl.icon, description: tpl.description
+    };
+    state.projects.unshift(newProject);
+    state.currentProject = newProject.id;
+    state.files = {
+      'index.html': { type: 'html', content: tpl.html },
+      'style.css': { type: 'css', content: tpl.css },
+      'game.js': { type: 'js', content: tpl.js }
+    };
+    state.openTabs = ['index.html', 'style.css', 'game.js'];
+    state.currentFile = 'index.html';
+    closeModal('modal-new-project');
+    showToast(`Project "${name}" created`, 'success');
+    switchView('editor');
+  }
+
+  // ============ EDITOR ============
+  function renderEditor() {
+    renderFileTree();
+    renderEditorTabs();
+    renderCodeEditors();
+    updateCursorPos();
+  }
+
+  function renderFileTree() {
+    const tree = document.getElementById('file-tree');
+    const files = Object.keys(state.files);
+    const icons = { html: 'file-code', css: 'file-code', js: 'file-code', json: 'file-json', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', svg: 'image', mp3: 'music', wav: 'music', ogg: 'music', ttf: 'type', woff: 'type' };
+    const colors = { html: '#ff5370', css: '#4ad8ff', js: '#ffcb6b', json: '#3ddc97' };
+    tree.innerHTML = files.map(f => {
+      const ext = f.split('.').pop();
+      const iconName = icons[ext] || 'file';
+      const color = colors[ext] || '#8a8a9e';
+      return `<div class="file-item ${f === state.currentFile ? 'active' : ''}" onclick="openFile('${f}')" oncontextmenu="showFileContext(event, '${f}')">
+        <i data-lucide="${iconName}" class="w-3.5 h-3.5" style="color: ${color}"></i>
+        <span class="flex-1 truncate">${f}</span>
+      </div>`;
+    }).join('');
+    lucide.createIcons();
+  }
+
+  function showFileContext(e, fileName) {
+    e.preventDefault();
+    e.stopPropagation();
+    const menu = document.getElementById('context-menu');
+    const isDefault = ['index.html', 'style.css', 'game.js'].includes(fileName);
+    menu.innerHTML = `
+      <div class="dropdown-item" onclick="openFile('${fileName}')"><i data-lucide="folder-open" class="w-4 h-4"></i>Open</div>
+      <div class="dropdown-item" onclick="renameFile('${fileName}')"><i data-lucide="edit-2" class="w-4 h-4"></i>Rename</div>
+      <div class="dropdown-item" onclick="duplicateFile('${fileName}')"><i data-lucide="copy" class="w-4 h-4"></i>Duplicate</div>
+      <div class="dropdown-item" onclick="downloadFile('${fileName}')"><i data-lucide="download" class="w-4 h-4"></i>Download</div>
+      ${!isDefault ? `<div class="dropdown-divider"></div><div class="dropdown-item" style="color: var(--danger)" onclick="deleteFile('${fileName}')"><i data-lucide="trash-2" class="w-4 h-4"></i>Delete</div>` : ''}
+    `;
+    menu.style.left = e.pageX + 'px';
+    menu.style.top = e.pageY + 'px';
+    menu.classList.remove('hidden');
+    lucide.createIcons();
+  }
+
+  function openFile(name) {
+    if (!state.files[name]) return;
+    state.currentFile = name;
+    if (!state.openTabs.includes(name)) state.openTabs.push(name);
+    renderEditor();
+  }
+
+  function closeTab(name, e) {
+    if (e) e.stopPropagation();
+    state.openTabs = state.openTabs.filter(t => t !== name);
+    if (state.currentFile === name) {
+      state.currentFile = state.openTabs[state.openTabs.length - 1] || Object.keys(state.files)[0];
+    }
+    renderEditor();
+  }
+
+  function renderEditorTabs() {
+    const tabs = document.getElementById('editor-tabs');
+    const colors = { html: '#ff5370', css: '#4ad8ff', js: '#ffcb6b', json: '#3ddc97' };
+    tabs.innerHTML = state.openTabs.map(f => {
+      const ext = f.split('.').pop();
+      const color = colors[ext] || '#8a8a9e';
+      const isActive = f === state.currentFile;
+      return `<div class="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer rounded-t ${isActive ? 'bg-[#17171f] text-white' : 'text-[#8a8a9e] hover:text-white hover:bg-[#17171f]/50'}" onclick="openFile('${f}')">
+        <i data-lucide="file-code" class="w-3 h-3" style="color: ${color}"></i>
+        <span>${f}</span>
+        <i data-lucide="x" class="w-3 h-3 ml-1 hover:text-white" onclick="closeTab('${f}', event)"></i>
+      </div>`;
+    }).join('') + `<div class="flex-1"></div>
+      <button class="btn btn-ghost text-xs py-1 px-2" onclick="runPreview()"><i data-lucide="play" class="w-3 h-3"></i>Preview</button>
+      <button class="btn btn-ghost text-xs py-1 px-2" onclick="saveCode()"><i data-lucide="save" class="w-3 h-3"></i>Save</button>`;
+    lucide.createIcons();
+  }
+
+  function renderCodeEditors() {
+    const container = document.getElementById('code-editors');
+    container.innerHTML = '';
+    Object.keys(state.files).forEach(name => {
+      const file = state.files[name];
+      if (['html', 'css', 'js', 'json'].includes(file.type)) {
+        const div = document.createElement('div');
+        div.className = 'code-editor absolute inset-0';
+        div.style.display = name === state.currentFile ? 'block' : 'none';
+        div.id = 'editor-' + name;
+        const ta = document.createElement('textarea');
+        ta.spellcheck = false;
+        ta.value = file.content;
+        ta.dataset.filename = name;
+        ta.addEventListener('input', () => {
+          state.files[name].content = ta.value;
+          updateSaveStatus('unsaved');
+        });
+        ta.addEventListener('keyup', updateCursorPos);
+        ta.addEventListener('click', updateCursorPos);
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            const start = ta.selectionStart;
+            const end = ta.selectionEnd;
+            ta.value = ta.value.substring(0, start) + '  ' + ta.value.substring(end);
+            ta.selectionStart = ta.selectionEnd = start + 2;
+            state.files[name].content = ta.value;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveCode(); }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runPreview(); }
+        });
+        div.appendChild(ta);
+        container.appendChild(div);
+      }
+    });
+    const ext = state.currentFile.split('.').pop();
+    const langs = { html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON' };
+    document.getElementById('editor-lang').textContent = langs[ext] || ext.toUpperCase();
+  }
+
+  function updateCursorPos() {
+    const active = document.querySelector('#code-editors textarea:not([style*="display: none"])');
+    if (!active) return;
+    const val = active.value.substring(0, active.selectionStart);
+    const lines = val.split('\n');
+    document.getElementById('cursor-pos').textContent = `Ln ${lines.length}, Col ${lines[lines.length-1].length + 1}`;
+  }
+
+  function updateSaveStatus(status) {
+    const el = document.getElementById('save-status');
+    if (status === 'unsaved') el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#ffb547]"></span>Unsaved';
+    else el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#3ddc97]"></span>Saved';
+  }
+
+  function saveCode() {
+    document.querySelectorAll('#code-editors textarea').forEach(ta => {
+      const name = ta.dataset.filename;
+      if (state.files[name]) state.files[name].content = ta.value;
+    });
+    updateSaveStatus('saved');
+    showToast('Saved', 'success', 1500);
+    if (state.settings.toggles['auto-preview']) setTimeout(runPreview, 300);
+  }
+
+  function createNewFile() {
+    const name = document.getElementById('nf-name').value.trim();
+    const type = document.getElementById('nf-type').value;
+    if (!name) { showToast('File name is required', 'warn'); return; }
+    if (!name.includes('.')) { showToast('Include file extension', 'warn'); return; }
+    if (state.files[name]) { showToast('File already exists', 'warn'); return; }
+    const defaults = { js: '// New file\n', css: '/* New file */\n', html: '<!-- New file -->\n', json: '{}\n' };
+    state.files[name] = { type, content: defaults[type] || '' };
+    state.openTabs.push(name);
+    state.currentFile = name;
+    closeModal('modal-new-file');
+    renderEditor();
+    showToast(`Created ${name}`, 'success');
+  }
+
+  function deleteFile(name) {
+    confirmAction('Delete file?', `"${name}" will be permanently deleted.`, () => {
+      delete state.files[name];
+      state.openTabs = state.openTabs.filter(t => t !== name);
+      if (state.currentFile === name) state.currentFile = state.openTabs[0] || Object.keys(state.files)[0];
+      renderEditor();
+      showToast('File deleted', 'success');
+    });
+  }
+
+  function renameFile(oldName) {
+    const newName = prompt('New name:', oldName);
+    if (!newName || newName === oldName) return;
+    if (state.files[newName]) { showToast('File already exists', 'warn'); return; }
+    state.files[newName] = state.files[oldName];
+    delete state.files[oldName];
+    state.openTabs = state.openTabs.map(t => t === oldName ? newName : t);
+    if (state.currentFile === oldName) state.currentFile = newName;
+    renderEditor();
+    showToast('File renamed', 'success');
+  }
+
+  function duplicateFile(name) {
+    const ext = name.split('.').pop();
+    const base = name.slice(0, name.length - ext.length - 1);
+    let newName = base + '-copy.' + ext;
+    let i = 1;
+    while (state.files[newName]) { newName = base + '-copy-' + i + '.' + ext; i++; }
+    state.files[newName] = { ...state.files[name], content: state.files[name].content };
+    state.openTabs.push(newName);
+    state.currentFile = newName;
+    renderEditor();
+    showToast('File duplicated', 'success');
+  }
+
+  function downloadFile(name) {
+    const file = state.files[name];
+    if (!file) return;
+    const blob = new Blob([file.content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${name}`, 'success');
+  }
+
+  document.getElementById('file-upload-input').addEventListener('change', (e) => {
+    handleFileUpload(e.target.files, true);
+    e.target.value = '';
+  });
+
+  function handleFileUpload(files, isEditor) {
+    Array.from(files).forEach(file => {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const isCode = ['html', 'css', 'js', 'json'].includes(ext);
+      if (isCode) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          let name = file.name;
+          if (state.files[name]) {
+            let i = 1;
+            const base = name.slice(0, name.length - ext.length - 1);
+            while (state.files[name]) { name = base + '-' + i + '.' + ext; i++; }
+          }
+          state.files[name] = { type: ext, content: e.target.result };
+          if (!state.openTabs.includes(name)) state.openTabs.push(name);
+          state.currentFile = name;
+          renderEditor();
+          showToast(`Uploaded ${name}`, 'success');
+        };
+        reader.readAsText(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const kind = file.type.startsWith('image') ? 'image' : file.type.startsWith('audio') ? 'audio' : 'font';
+          const asset = { id: uid(), name: file.name, kind, size: Math.round(file.size / 1024), dataUrl: e.target.result, color: kind === 'image' ? ['#7c5cff', '#4ad8ff'] : null };
+          if (kind === 'image') {
+            const img = new Image();
+            img.onload = () => {
+              asset.width = img.width; asset.height = img.height;
+              state.assets.push(asset);
+              renderAssets();
+              showToast(`Uploaded ${file.name}`, 'success');
+            };
+            img.src = e.target.result;
+          } else {
+            state.assets.push(asset);
+            renderAssets();
+            showToast(`Uploaded ${file.name}`, 'success');
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
+  // ============ PREVIEW with Native Bridge ============
+  function runPreview() {
+    const active = document.querySelector('#code-editors textarea:not([style*="display: none"])');
+    if (active) {
+      const name = active.dataset.filename;
+      if (state.files[name]) state.files[name].content = active.value;
+    }
+
+    const htmlFile = state.files['index.html']?.content || '';
+    const cssFile = state.files['style.css']?.content || '';
+    const jsFile = state.files['game.js']?.content || '';
+
+    // Native bridge mock injected into preview
+    const bridgeScript = `
+<script>
+(function() {
+  // Unity WebView Bridge mock for browser preview
+  const send = (type, args) => {
+    try {
+      window.parent.postMessage({ type: 'console', level: type, args: Array.from(args).map(a => {
+        try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch { return String(a); }
+      }) }, '*');
+    } catch(e) {}
+  };
+  const sendBridge = (method, args) => {
+    try {
+      window.parent.postMessage({ type: 'bridge', method, args: Array.from(args).map(a => {
+        try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch { return String(a); }
+      }) }, '*');
+    } catch(e) {}
+  };
+
+  const origLog = console.log, origWarn = console.warn, origErr = console.error, origInfo = console.info;
+  console.log = function() { send('log', arguments); origLog.apply(console, arguments); };
+  console.warn = function() { send('warn', arguments); origWarn.apply(console, arguments); };
+  console.error = function() { send('error', arguments); origErr.apply(console, arguments); };
+  console.info = function() { send('info', arguments); origInfo.apply(console, arguments); };
+  window.addEventListener('error', (e) => send('error', [e.message + ' at ' + e.filename + ':' + e.lineno]));
+
+  // Native Unity Bridge
+  const storage = {};
+  window.UnityBridge = {
+    vibrate: function(ms) {
+      sendBridge('vibrate', [ms]);
+      if (navigator.vibrate) navigator.vibrate(ms);
+    },
+    haptic: function(strength) {
+      sendBridge('haptic', [strength]);
+      const map = { light: 10, medium: 30, heavy: 60 };
+      if (navigator.vibrate) navigator.vibrate(map[strength] || 20);
+    },
+    toast: function(msg, duration) {
+      sendBridge('toast', [msg, duration]);
+    },
+    orientation: function(mode) {
+      sendBridge('orientation', [mode]);
+    },
+    fullscreen: function(enabled) {
+      sendBridge('fullscreen', [enabled]);
+      if (enabled) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    },
+    brightness: function(level) {
+      sendBridge('brightness', [level]);
+    },
+    save: function(key, value) {
+      sendBridge('save', [key, value]);
+      storage[key] = value;
+      try { localStorage.setItem('unity_' + key, value); } catch(e) {}
+    },
+    load: function(key, cb) {
+      sendBridge('load', [key]);
+      const v = storage[key] || localStorage.getItem('unity_' + key);
+      if (cb) setTimeout(() => cb(v), 50);
+      return v;
+    },
+    share: function(text, url) {
+      sendBridge('share', [text, url]);
+      if (navigator.share) navigator.share({ text, url }).catch(() => {});
+    },
+    clipboard: function(text) {
+      sendBridge('clipboard', [text]);
+      navigator.clipboard?.writeText(text).catch(() => {});
+    },
+    battery: function(cb) {
+      sendBridge('battery', []);
+      if (navigator.getBattery) {
+        navigator.getBattery().then(b => cb && cb({ level: b.level, charging: b.charging }));
+      }
+    },
+    network: function(cb) {
+      sendBridge('network', []);
+      cb && cb({ type: navigator.connection?.effectiveType || '4g', online: navigator.onLine });
+    },
+    openUrl: function(url) {
+      sendBridge('openUrl', [url]);
+      window.open(url, '_blank');
+    },
+    exit: function() {
+      sendBridge('exit', []);
+    }
+  };
+  console.log('UnityBridge injected (mock mode)');
+})();
+<\/script>`;
+
+    const doc = htmlFile
+      .replace(/<link[^>]*href=["']style\.css["'][^>]*>/i, `<style>${cssFile}</style>`)
+      .replace(/<script[^>]*src=["']game\.js["'][^>]*>\s*<\/script>/i, `<script>${jsFile}<\/script>`)
+      .replace('</head>', bridgeScript + '</head>');
+
+    document.getElementById('preview-frame').srcdoc = doc;
+    showToast('Preview updated', 'success', 1200);
+  }
+
+  // Listen for messages from preview
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'console') {
+      addConsoleLog(e.data.level, e.data.args.join(' '));
+    }
+    if (e.data && e.data.type === 'bridge') {
+      handleBridgeCall(e.data.method, e.data.args);
+    }
+  });
+
+  function handleBridgeCall(method, args) {
+    state.native.callCount++;
+    document.getElementById('native-call-count').textContent = state.native.callCount;
+
+    const log = document.getElementById('bridge-log');
+    if (log) {
+      const time = new Date().toTimeString().slice(0, 8);
+      const argsStr = args.map(a => typeof a === 'string' ? `"${a}"` : a).join(', ');
+      const line = document.createElement('div');
+      line.className = 'bridge-call';
+      line.innerHTML = `<span class="text-[#8a8a9e]">[${time}]</span> <span class="text-[#4ad8ff]">UnityBridge</span>.<span class="text-[#ffcb6b]">${method}</span>(<span class="text-[#c3e88d]">${argsStr}</span>)`;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Visual feedback on phone mockup
+    if (method === 'vibrate' || method === 'haptic') {
+      triggerPhoneEffect('vibrate');
+    }
+    if (method === 'orientation') {
+      const mode = args[0];
+      if (mode === 'landscape' && !state.landscape) toggleOrientation();
+      if (mode === 'portrait' && state.landscape) toggleOrientation();
+    }
+    if (method === 'toast') {
+      showToast(`[Native Toast] ${args[0]}`, 'info', 2000);
+    }
+  }
+
+  function triggerPhoneEffect(effect) {
+    const phone = document.getElementById('phone-mockup');
+    phone.classList.remove('vibrate', 'shake');
+    void phone.offsetWidth;
+    phone.classList.add(effect);
+    setTimeout(() => phone.classList.remove(effect), 500);
+  }
+
+  function addConsoleLog(level, msg) {
+    const colors = { log: '#e6e6ef', info: '#4ad8ff', warn: '#ffb547', error: '#ff5c7a' };
+    const output = document.getElementById('console-output');
+    if (!output) return;
+    const line = document.createElement('div');
+    line.className = 'console-line';
+    line.style.color = colors[level] || '#e6e6ef';
+    line.textContent = `[${level}] ${msg}`;
+    output.appendChild(line);
+    output.scrollTop = output.scrollHeight;
+  }
+
+  function clearConsole() {
+    document.getElementById('console-output').innerHTML = '<div class="console-line text-[#8a8a9e]">Console cleared.</div>';
+  }
+
+  function toggleConsole() {
+    state.consoleOpen = !state.consoleOpen;
+    document.getElementById('console-panel').classList.toggle('hidden', !state.consoleOpen);
+  }
+
+  function toggleOrientation() {
+    state.landscape = !state.landscape;
+    document.getElementById('phone-mockup').classList.toggle('landscape', state.landscape);
+    document.getElementById('device-size').textContent = state.landscape ? '667 × 375' : '375 × 667';
+    showToast(state.landscape ? 'Landscape mode' : 'Portrait mode', 'info', 1200);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      if (document.getElementById('view-editor').classList.contains('active')) saveCode();
+    }
+    if (e.key === 'Escape') {
+      closeAllDropdowns();
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+    }
+  });
+
+  // ============ ASSETS ============
+  function renderAssets() {
+    const container = document.getElementById('assets-container');
+    const totalSize = state.assets.reduce((s, a) => s + a.size, 0);
+    document.getElementById('storage-label').textContent = `${(totalSize/1024).toFixed(2)} MB of 100 MB used`;
+    document.getElementById('storage-bar').style.width = Math.min(100, totalSize/1024*100/100*100) + '%';
+
+    const icons = { image: 'image', audio: 'music', font: 'type' };
+
+    if (state.assetView === 'grid') {
+      container.innerHTML = `<div class="grid grid-cols-5 gap-4">` +
+        state.assets.map(a => {
+          const bg = a.dataUrl ? `background-image: url(${a.dataUrl}); background-size: cover; background-position: center;` :
+            a.color ? `background: linear-gradient(135deg, ${a.color[0]}, ${a.color[1]});` : 'background: #1e1e28;';
+          const iconColor = a.color ? 'text-white/80' : (a.kind === 'audio' ? 'text-[#ffb547]' : a.kind === 'font' ? 'text-[#ff5c7a]' : 'text-[#8a8a9e]');
+          const meta = a.kind === 'image' ? `${a.width} × ${a.height} · ` : '';
+          return `<div class="card overflow-hidden group cursor-pointer relative" oncontextmenu="showAssetContext(event, '${a.id}')">
+            <div class="aspect-square flex items-center justify-center" style="${bg}">
+              ${!a.dataUrl ? `<i data-lucide="${icons[a.kind]}" class="w-10 h-10 ${iconColor}"></i>` : ''}
+            </div>
+            <div class="p-2.5">
+              <div class="text-xs font-medium truncate">${a.name}</div>
+              <div class="text-[10px] text-[#8a8a9e]">${meta}${a.size} KB</div>
+            </div>
+          </div>`;
+        }).join('') + `
+        <div class="card overflow-hidden border-dashed hover:border-[#7c5cff] transition-colors cursor-pointer flex items-center justify-center aspect-square" onclick="document.getElementById('asset-upload-input').click()">
+          <div class="text-center">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-[#7c5cff] mx-auto mb-2"></i>
+            <div class="text-xs font-medium">Upload asset</div>
+            <div class="text-[10px] text-[#8a8a9e] mt-0.5">PNG, JPG, MP3, TTF</div>
+          </div>
+        </div>
+      </div>`;
+    } else {
+      container.innerHTML = `<div class="card">
+        <div class="divide-y divide-[#262633]">
+          ${state.assets.map(a => {
+            const meta = a.kind === 'image' ? `${a.width}×${a.height}` : a.kind;
+            return `<div class="p-3 flex items-center gap-3 hover:bg-[#17171f] cursor-pointer" oncontextmenu="showAssetContext(event, '${a.id}')">
+              ${a.dataUrl ? `<div class="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0"><img src="${a.dataUrl}" class="w-full h-full object-cover" /></div>` :
+                `<div class="w-10 h-10 rounded-lg flex items-center justify-center" style="${a.color ? `background: linear-gradient(135deg, ${a.color[0]}, ${a.color[1]});` : 'background: #1e1e28;'}">
+                  <i data-lucide="${icons[a.kind]}" class="w-5 h-5 ${a.color ? 'text-white/80' : 'text-[#8a8a9e]'}"></i>
+                </div>`}
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium truncate">${a.name}</div>
+                <div class="text-xs text-[#8a8a9e]">${meta} · ${a.size} KB</div>
+              </div>
+              <button class="btn btn-ghost text-xs" onclick="event.stopPropagation(); downloadAsset('${a.id}')"><i data-lucide="download" class="w-3 h-3"></i></button>
+              <button class="btn btn-ghost text-xs" onclick="event.stopPropagation(); deleteAsset('${a.id}')"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+    lucide.createIcons();
+  }
+
+  function showAssetContext(e, id) {
+    e.preventDefault();
+    e.stopPropagation();
+    const menu = document.getElementById('context-menu');
+    menu.innerHTML = `
+      <div class="dropdown-item" onclick="downloadAsset('${id}')"><i data-lucide="download" class="w-4 h-4"></i>Download</div>
+      <div class="dropdown-item" onclick="renameAsset('${id}')"><i data-lucide="edit-2" class="w-4 h-4"></i>Rename</div>
+      <div class="dropdown-divider"></div>
+      <div class="dropdown-item" style="color: var(--danger)" onclick="deleteAsset('${id}')"><i data-lucide="trash-2" class="w-4 h-4"></i>Delete</div>
+    `;
+    menu.style.left = e.pageX + 'px';
+    menu.style.top = e.pageY + 'px';
+    menu.classList.remove('hidden');
+    lucide.createIcons();
+  }
+
+  function deleteAsset(id) {
+    const a = state.assets.find(a => a.id === id);
+    state.assets = state.assets.filter(x => x.id !== id);
+    renderAssets();
+    showToast(`Deleted ${a?.name}`, 'success');
+  }
+
+  function renameAsset(id) {
+    const a = state.assets.find(a => a.id === id);
+    const newName = prompt('New name:', a.name);
+    if (newName && newName !== a.name) {
+      a.name = newName;
+      renderAssets();
+      showToast('Asset renamed', 'success');
+    }
+  }
+
+  function downloadAsset(id) {
+    const a = state.assets.find(a => a.id === id);
+    if (!a) return;
+    if (a.dataUrl) {
+      const link = document.createElement('a');
+      link.href = a.dataUrl; link.download = a.name;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    } else {
+      const blob = new Blob([`Placeholder for ${a.name}`], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = a.name;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+    showToast(`Downloaded ${a.name}`, 'success');
+  }
+
+  document.getElementById('view-grid-btn').addEventListener('click', () => { state.assetView = 'grid'; renderAssets(); });
+  document.getElementById('view-list-btn').addEventListener('click', () => { state.assetView = 'list'; renderAssets(); });
+  document.getElementById('asset-upload-input').addEventListener('change', (e) => {
+    handleFileUpload(e.target.files, false);
+    e.target.value = '';
+  });
+
+  const dropZone = document.getElementById('asset-drop-zone');
+  dropZone.addEventListener('click', () => document.getElementById('asset-upload-input').click());
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    handleFileUpload(e.dataTransfer.files, false);
+  });
+
+  // ============ NATIVE INTEGRATION ============
+  function detectSupportedApis() {
+    return deviceApiDefs.filter(api => {
+      try { return api.check(); } catch { return false; }
+    });
+  }
+
+  function renderNative() {
+    const supported = detectSupportedApis();
+    document.getElementById('native-api-count').textContent = deviceApiDefs.length;
+    document.getElementById('native-api-supported').textContent = `${supported.length} supported on this browser`;
+    document.getElementById('native-plugin-count').textContent = state.native.installedPlugins.length;
+    document.getElementById('native-perm-count').textContent = Object.values(state.native.permissions).filter(p => p.enabled).length;
+    document.getElementById('native-call-count').textContent = state.native.callCount;
+
+    // Device APIs grid
+    const apisGrid = document.getElementById('device-apis-grid');
+    apisGrid.innerHTML = deviceApiDefs.map(api => {
+      let isSupported = false;
+      try { isSupported = api.check(); } catch {}
+      return `<div class="api-card ${isSupported ? '' : 'unsupported'}" onclick="${isSupported ? `testDeviceApi('${api.id}')` : `showToast('${api.name} not supported on this browser', 'warn')`}">
+        <div class="flex items-start justify-between mb-2">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background: ${isSupported ? 'linear-gradient(135deg, rgba(124,92,255,0.2), rgba(74,216,255,0.2))' : 'var(--bg-3)'};">
+            <i data-lucide="${api.icon}" class="w-4 h-4" style="color: ${isSupported ? '#7c5cff' : '#8a8a9e'}"></i>
+          </div>
+          ${isSupported ? '<span class="w-2 h-2 rounded-full bg-[#3ddc97]"></span>' : '<span class="text-[10px] text-[#8a8a9e]">N/A</span>'}
+        </div>
+        <div class="text-sm font-medium mb-0.5">${api.name}</div>
+        <div class="text-[10px] text-[#8a8a9e]">${isSupported ? 'Click to test' : 'Not available'}</div>
+      </div>`;
+    }).join('');
+
+    // Bridge API list
+    const bridgeList = document.getElementById('bridge-api-list');
+    const categories = {};
+    bridgeApis.forEach(api => {
+      if (!categories[api.category]) categories[api.category] = [];
+      categories[api.category].push(api);
+    });
+    bridgeList.innerHTML = Object.entries(categories).map(([cat, apis]) => `
+      <div class="mb-3">
+        <div class="text-[10px] uppercase tracking-wider text-[#8a8a9e] font-semibold mb-1.5">${cat}</div>
+        ${apis.map(api => `
+          <div class="flex items-center gap-2 p-2 rounded-lg hover:bg-[#17171f] cursor-pointer" onclick="testBridge('${api.name}')">
+            <i data-lucide="${api.icon}" class="w-3.5 h-3.5 text-[#7c5cff]"></i>
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-medium mono">${api.name}()</div>
+              <div class="text-[10px] text-[#8a8a9e] truncate">${api.desc}</div>
+            </div>
+            <i data-lucide="play" class="w-3 h-3 text-[#8a8a9e]"></i>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+
+    // Plugins grid
+    const pluginsGrid = document.getElementById('plugins-grid');
+    pluginsGrid.innerHTML = Object.entries(nativePlugins).map(([key, p]) => {
+      const installed = state.native.installedPlugins.includes(key);
+      return `<div class="plugin-card ${installed ? 'installed' : ''}">
+        <div class="flex items-start justify-between mb-2">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: ${p.color}20;">
+            <i data-lucide="${p.icon}" class="w-5 h-5" style="color: ${p.color}"></i>
+          </div>
+          ${installed ? '<span class="badge badge-success">Installed</span>' : '<span class="badge badge-neutral">Available</span>'}
+        </div>
+        <div class="font-semibold text-sm mb-0.5">${p.name}</div>
+        <div class="text-[10px] text-[#8a8a9e] mb-2">${p.description}</div>
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] text-[#8a8a9e]">${p.category}</span>
+          <button class="text-[10px] ${installed ? 'text-[#ff5c7a] hover:underline' : 'text-[#7c5cff] hover:underline'}" onclick="togglePlugin('${key}')">
+            ${installed ? 'Remove' : 'Install'}
+          </button>
+        </div>
+      </div>`;
+    }).join('');
+
+    // Permissions list
+    const permList = document.getElementById('permissions-list');
+    permList.innerHTML = Object.entries(state.native.permissions).map(([name, perm]) => `
+      <div class="permission-row">
+        <i data-lucide="${perm.required ? 'lock' : 'unlock'}" class="w-4 h-4 ${perm.required ? 'text-[#ffb547]' : 'text-[#8a8a9e]'}"></i>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium mono">${name}</div>
+          <div class="text-[10px] text-[#8a8a9e] truncate">${perm.description}</div>
+        </div>
+        ${perm.required ? '<span class="text-[10px] text-[#ffb547]">Required</span>' :
+          `<div class="toggle ${perm.enabled ? 'on' : ''}" onclick="togglePermission('${name}', this)"></div>`}
+      </div>
+    `).join('');
+
+    // Manifest preview
+    renderManifest();
+
+    lucide.createIcons();
+  }
+
+  function testDeviceApi(id) {
+    const api = deviceApiDefs.find(a => a.id === id);
+    if (!api) return;
+    try {
+      const result = api.test();
+      if (result instanceof Promise) {
+        result.catch(e => showToast(`Error: ${e.message}`, 'danger'));
+      }
+      state.native.callCount++;
+      document.getElementById('native-call-count').textContent = state.native.callCount;
+    } catch (e) {
+      showToast(`Error: ${e.message}`, 'danger');
+    }
+  }
+
+  function testAllApis() {
+    const supported = detectSupportedApis();
+    showToast(`Testing ${supported.length} supported APIs...`, 'info');
+    supported.slice(0, 3).forEach((api, i) => {
+      setTimeout(() => testDeviceApi(api.id), i * 400);
+    });
+  }
+
+  function testBridge(method, args) {
+    const api = bridgeApis.find(a => a.name === method);
+    if (!api) return;
+    const argsArr = Array.isArray(args) ? args : (args !== undefined ? [args] : getDefaultArgs(method));
+    handleBridgeCall(method, argsArr);
+    showToast(`Bridge.${method}() called`, 'success', 1500);
+  }
+
+  function getDefaultArgs(method) {
+    const defaults = {
+      vibrate: [100], haptic: ['medium'], toast: ['Hello from Unity!'],
+      orientation: ['landscape'], fullscreen: [true], brightness: [0.8],
+      save: ['score', '1500'], load: ['score'], share: ['Check out my game!'],
+      clipboard: ['Copied text'], battery: [], network: [], openUrl: ['https://unity.com'],
+      exit: []
+    };
+    return defaults[method] || [];
+  }
+
+  function clearBridgeLog() {
+    document.getElementById('bridge-log').innerHTML = '<div class="log-line log-muted">Bridge monitor cleared.</div>';
+  }
+
+  function togglePlugin(key) {
+    const idx = state.native.installedPlugins.indexOf(key);
+    const p = nativePlugins[key];
+    if (idx >= 0) {
+      state.native.installedPlugins.splice(idx, 1);
+      showToast(`${p.name} removed`, 'warn');
+    } else {
+      state.native.installedPlugins.push(key);
+      showToast(`${p.name} installed`, 'success');
+    }
+    renderNative();
+  }
+
+  function showPluginManager() {
+    showToast(`Managing ${Object.keys(nativePlugins).length} plugins`, 'info');
+  }
+
+  function togglePermission(name, el) {
+    el.classList.toggle('on');
+    state.native.permissions[name].enabled = el.classList.contains('on');
+    renderManifest();
+    const count = Object.values(state.native.permissions).filter(p => p.enabled).length;
+    document.getElementById('native-perm-count').textContent = count;
+    showToast(`Permission ${name} ${el.classList.contains('on') ? 'granted' : 'revoked'}`, 'info', 1500);
+  }
+
+  function renderManifest() {
+    const project = state.projects.find(p => p.id === state.currentProject) || state.projects[0];
+    const enabledPerms = Object.entries(state.native.permissions).filter(([_, p]) => p.enabled).map(([n, _]) => n);
+    const manifest = `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${project.packageName}">
+
+    <!-- Permissions -->
+${enabledPerms.map(p => `    <uses-permission android:name="android.permission.${p}" />`).join('\n')}
+
+    <application
+        android:label="${project.name}"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/UnityTheme"
+        android:allowBackup="true">
+
+        <activity
+            android:name="com.unity3d.player.UnityPlayerActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
+            android:launchMode="singleTask"
+            android:screenOrientation="${project.name.toLowerCase().includes('runner') || project.name.toLowerCase().includes('archer') ? 'landscape' : 'portrait'}">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="unityplayer.UnityActivity"
+                android:value="true" />
+        </activity>
+
+        <!-- WebView assets -->
+        <assets-folder path="StreamingAssets/game/" />
+    </application>
+</manifest>`;
+    document.getElementById('manifest-preview').textContent = manifest;
+  }
+
+  function editManifest() {
+    showToast('Manifest editor opened', 'info');
+    const manifest = document.getElementById('manifest-preview').textContent;
+    const ta = document.createElement('textarea');
+    ta.value = manifest;
+    const modal = document.createElement('div');
+    modal.className = 'modal-backdrop';
+    modal.innerHTML = `
+      <div class="card w-[700px] max-h-[85vh] flex flex-col">
+        <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+          <h2 class="font-semibold">Edit AndroidManifest.xml</h2>
+          <button onclick="this.closest('.modal-backdrop').remove()" class="text-[#8a8a9e] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="flex-1 p-4 overflow-hidden">
+          <textarea class="w-full h-full bg-[#0a0a0f] text-[#e6e6ef] mono text-xs p-3 rounded-lg border border-[#262633] outline-none" id="manifest-editor"></textarea>
+        </div>
+        <div class="p-4 border-t border-[#262633] flex justify-end gap-2">
+          <button class="btn btn-ghost" onclick="this.closest('.modal-backdrop').remove()">Cancel</button>
+          <button class="btn btn-primary" onclick="document.getElementById('manifest-preview').textContent = document.getElementById('manifest-editor').value; this.closest('.modal-backdrop').remove(); showToast('Manifest updated', 'success');"><i data-lucide="save" class="w-4 h-4"></i>Save</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById('manifest-editor').value = manifest;
+    lucide.createIcons();
+  }
+
+  function copyManifest() {
+    const text = document.getElementById('manifest-preview').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Manifest copied to clipboard', 'success');
+    }).catch(() => {
+      showToast('Copy failed', 'danger');
+    });
+  }
+
+  function showBridgeDocs() {
+    openModal('modal-bridge-docs');
+  }
+
+  // ============ BUILDS ============
+  function renderBuilds() {
+    const active = state.builds.find(b => b.status === 'Building' || b.status === 'Queued');
+    const container = document.getElementById('active-build-container');
+    if (active) {
+      const p = state.projects.find(p => p.id === active.projectId);
+      container.innerHTML = `
+        <div class="card mb-4 overflow-hidden" id="active-build">
+          <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, ${p.gradient[0]}, ${p.gradient[1]});">
+                <i data-lucide="${p.icon}" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="font-semibold">${p.name} · Build #${active.number}</div>
+                <div class="text-xs text-[#8a8a9e]">Started ${timeAgo(active.startedAt)} · ${active.profile} profile</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="badge badge-${active.status === 'Building' ? 'warn' : 'neutral'}"><span class="w-1.5 h-1.5 rounded-full bg-[#ffb547] animate-pulse"></span>${active.status}</span>
+              <button class="btn btn-danger text-xs" onclick="cancelBuild('${active.id}')"><i data-lucide="x" class="w-3 h-3"></i>Cancel</button>
+            </div>
+          </div>
+          <div class="p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium" id="build-stage-label">${active.stage}</span>
+              <span class="text-xs text-[#8a8a9e]" id="build-progress-label">${active.progress}%</span>
+            </div>
+            <div class="progress-bar mb-4"><div class="progress-fill" id="build-progress-bar" style="width: ${active.progress}%"></div></div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider mb-2">Build stages</div>
+                <div id="build-stages">${renderBuildStages(active.stage)}</div>
+              </div>
+              <div>
+                <div class="text-xs text-[#8a8a9e] uppercase tracking-wider mb-2">Build log</div>
+                <div class="bg-[#0a0a0f] rounded-lg p-3 h-[380px] overflow-y-auto scrollbar mono text-[11px]" id="build-log">
+                  ${renderBuildLog(active)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      startBuildSimulation(active.id);
+    } else {
+      container.innerHTML = '';
+    }
+
+    const history = state.builds.filter(b => b.status !== 'Building' && b.status !== 'Queued');
+    document.getElementById('build-count').textContent = state.builds.length + ' builds';
+    document.getElementById('build-history').innerHTML = history.length === 0 ? '<div class="p-6 text-center text-sm text-[#8a8a9e]">No build history</div>' :
+      history.map(b => {
+        const p = state.projects.find(p => p.id === b.projectId);
+        const badgeClass = b.status === 'Completed' ? 'success' : b.status === 'Failed' ? 'danger' : b.status === 'Cancelled' ? 'warn' : 'neutral';
+        return `<div class="p-4 flex items-center gap-4 hover:bg-[#17171f] cursor-pointer">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, ${p.gradient[0]}, ${p.gradient[1]});">
+            <i data-lucide="${p.icon}" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="flex-1">
+            <div class="font-medium text-sm">${p.name} · Build #${b.number}</div>
+            <div class="text-xs text-[#8a8a9e]">${b.profile} · ${p.unityVersion} · ${b.status === 'Completed' ? formatDuration(b.duration) : b.status === 'Failed' ? 'Failed at ' + b.stage : b.status}</div>
+          </div>
+          <span class="badge badge-${badgeClass}">${b.status}</span>
+          <span class="text-xs text-[#8a8a9e]">${timeAgo(b.startedAt)}</span>
+          ${b.status === 'Completed' ? `<button class="btn btn-ghost text-xs" onclick="viewBuildArtifacts('${b.id}')"><i data-lucide="download" class="w-3 h-3"></i>Artifact</button>` : ''}
+          <button class="btn btn-ghost text-xs" onclick="viewBuildLogs('${b.id}')"><i data-lucide="${b.status === 'Failed' ? 'alert-circle' : 'file-text'}" class="w-3 h-3"></i>Logs</button>
+        </div>`;
+      }).join('');
+    lucide.createIcons();
+  }
+
+  const buildStages = ['QUEUED', 'VALIDATING_SOURCE', 'SCANNING_ASSETS', 'VERIFYING_MANIFEST', 'CREATING_UNITY_PROJECT', 'IMPORTING_HTML_GAME', 'APPLYING_ANDROID_SETTINGS', 'RUNNING_UNITY_VALIDATION', 'BUILDING_ANDROID', 'VERIFYING_APK', 'SIGNING_ARTIFACT', 'STORING_ARTIFACT', 'COMPLETED'];
+
+  function renderBuildStages(currentStage) {
+    const idx = buildStages.indexOf(currentStage);
+    return buildStages.map((s, i) => {
+      if (i < idx) {
+        return `<div class="stage-row"><div class="stage-dot bg-[#3ddc97]/20 text-[#3ddc97]"><i data-lucide="check" class="w-3 h-3"></i></div><span class="flex-1">${s}</span><span class="text-[10px] text-[#8a8a9e]">${(Math.random()*3+0.1).toFixed(1)}s</span></div>`;
+      } else if (i === idx) {
+        return `<div class="stage-row"><div class="stage-dot bg-[#ffb547]/20 text-[#ffb547]"><i data-lucide="loader" class="w-3 h-3 animate-spin"></i></div><span class="flex-1 font-medium">${s}</span><span class="text-[10px] text-[#8a8a9e]">in progress</span></div>`;
+      } else {
+        return `<div class="stage-row text-[#8a8a9e]"><div class="stage-dot bg-[#262633] text-[#8a8a9e]"><i data-lucide="circle" class="w-2 h-2"></i></div><span class="flex-1">${s}</span><span class="text-[10px]">pending</span></div>`;
+      }
+    }).join('');
+  }
+
+  function renderBuildLog(build) {
+    const p = state.projects.find(p => p.id === build.projectId);
+    return `
+      <div class="log-line log-muted">[${new Date(build.startedAt).toTimeString().slice(0,8)}] Build #${build.number} started</div>
+      <div class="log-line log-info">→ Validating project manifest...</div>
+      <div class="log-line log-success">✓ Manifest valid (SHA256 verified)</div>
+      <div class="log-line log-info">→ Scanning assets...</div>
+      <div class="log-line log-success">✓ All assets approved</div>
+      <div class="log-line log-info">→ Creating isolated workspace</div>
+      <div class="log-line log-success">✓ Workspace: /tmp/build-${build.number}-${uid().slice(3,8)}</div>
+      <div class="log-line log-info">→ Downloading ${p.unityVersion} editor</div>
+      <div class="log-line log-success">✓ Editor ready</div>
+      <div class="log-line log-info">→ Importing HTML game into Unity project</div>
+      <div class="log-line log-success">✓ Game imported to StreamingAssets/game/</div>
+      <div class="log-line log-info">→ Applying Android settings</div>
+      <div class="log-line log-muted">  package: ${p.packageName}</div>
+      <div class="log-line log-muted">  version: ${p.versionName} (${p.versionCode})</div>
+      <div class="log-line log-success">✓ Settings applied</div>
+      <div class="log-line log-info">→ Running Unity validation</div>
+      <div class="log-line log-success">✓ Validation passed</div>
+      <div class="log-line log-info">→ Building Android ${build.profile === 'Release' ? 'AAB' : 'APK'}...</div>
+      <div class="log-line log-muted">  Compiling scripts (IL2CPP)...</div>
+      <div class="log-line log-muted">  Building assets...</div>
+      <div class="log-line log-info" id="live-log">  Processing textures (${build.progress}%)...</div>
+    `;
+  }
+
+  function startBuild() {
+    if (state.builds.find(b => b.status === 'Building')) {
+      showToast('A build is already in progress', 'warn');
+      switchView('builds');
+      return;
+    }
+    const project = state.projects.find(p => p.id === state.currentProject) || state.projects[0];
+    const newBuild = {
+      id: uid(), projectId: project.id,
+      number: (state.builds.filter(b => b.projectId === project.id).reduce((m, b) => Math.max(m, b.number), 0)) + 1,
+      profile: state.settings.buildProfile,
+      status: 'Building', progress: 0, stage: 'QUEUED',
+      startedAt: Date.now(), duration: null
+    };
+    state.builds.unshift(newBuild);
+    project.status = 'Building';
+    project.updatedAt = Date.now();
+    addNotification('info', `Build #${newBuild.number} started`, `${project.name} is now building`);
+    showToast('Build started', 'success');
+    renderBuilds();
+  }
+
+  function startBuildSimulation(buildId) {
+    if (state.buildInterval) clearInterval(state.buildInterval);
+    const build = state.builds.find(b => b.id === buildId);
+    if (!build || build.status !== 'Building') return;
+
+    state.buildInterval = setInterval(() => {
+      const b = state.builds.find(x => x.id === buildId);
+      if (!b || b.status !== 'Building') { clearInterval(state.buildInterval); return; }
+
+      b.progress = Math.min(100, b.progress + Math.random() * 4 + 1.5);
+      const progress = Math.floor(b.progress);
+
+      if (progress < 5) b.stage = 'QUEUED';
+      else if (progress < 10) b.stage = 'VALIDATING_SOURCE';
+      else if (progress < 15) b.stage = 'SCANNING_ASSETS';
+      else if (progress < 20) b.stage = 'VERIFYING_MANIFEST';
+      else if (progress < 35) b.stage = 'CREATING_UNITY_PROJECT';
+      else if (progress < 45) b.stage = 'IMPORTING_HTML_GAME';
+      else if (progress < 50) b.stage = 'APPLYING_ANDROID_SETTINGS';
+      else if (progress < 55) b.stage = 'RUNNING_UNITY_VALIDATION';
+      else if (progress < 85) b.stage = 'BUILDING_ANDROID';
+      else if (progress < 90) b.stage = 'VERIFYING_APK';
+      else if (progress < 95) b.stage = 'SIGNING_ARTIFACT';
+      else if (progress < 99) b.stage = 'STORING_ARTIFACT';
+      else b.stage = 'COMPLETED';
+
+      const label = document.getElementById('build-stage-label');
+      const progLabel = document.getElementById('build-progress-label');
+      const progBar = document.getElementById('build-progress-bar');
+      const stages = document.getElementById('build-stages');
+      const liveLog = document.getElementById('live-log');
+      if (label) label.textContent = b.stage;
+      if (progLabel) progLabel.textContent = progress + '%';
+      if (progBar) progBar.style.width = progress + '%';
+      if (stages) stages.innerHTML = renderBuildStages(b.stage);
+      if (liveLog) liveLog.textContent = `  Processing (${progress}%)...`;
+
+      if (progress >= 100) {
+        clearInterval(state.buildInterval);
+        state.buildInterval = null;
+        b.status = 'Completed';
+        b.progress = 100;
+        b.stage = 'COMPLETED';
+        b.duration = Math.floor((Date.now() - b.startedAt) / 1000);
+        const p = state.projects.find(p => p.id === b.projectId);
+        p.status = 'Built';
+        p.updatedAt = Date.now();
+
+        const artifact = {
+          id: uid(), buildId: b.id, projectId: p.id,
+          name: p.name.replace(/\s+/g, '') + '-v' + p.versionName + (b.profile === 'Release' ? (Math.random() > 0.5 ? '.aab' : '.apk') : '-debug.apk'),
+          type: Math.random() > 0.5 ? 'aab' : 'apk',
+          size: Math.round(Math.random() * 10 + 15),
+          sha256: fakeSha256(),
+          createdAt: Date.now(),
+          signed: b.profile === 'Release',
+          profile: b.profile
+        };
+        state.artifacts.unshift(artifact);
+
+        addNotification('success', `Build #${b.number} completed`, `${artifact.name} ready to download`);
+        showToast('Build completed successfully!', 'success', 3500);
+        renderBuilds();
+      }
+    }, 500);
+  }
+
+  function cancelBuild(id) {
+    const b = state.builds.find(b => b.id === id);
+    if (!b) return;
+    if (state.buildInterval) { clearInterval(state.buildInterval); state.buildInterval = null; }
+    b.status = 'Cancelled';
+    const p = state.projects.find(p => p.id === b.projectId);
+    if (p) { p.status = 'Draft'; p.updatedAt = Date.now(); }
+    addNotification('warn', `Build #${b.number} cancelled`, `${p?.name} build was cancelled`);
+    showToast('Build cancelled', 'warn');
+    renderBuilds();
+  }
+
+  function refreshBuilds() {
+    renderBuilds();
+    showToast('Builds refreshed', 'info', 1200);
+  }
+
+  function viewBuildLogs(id) {
+    const b = state.builds.find(b => b.id === id);
+    const p = state.projects.find(p => p.id === b.projectId);
+    switchView('builds');
+    setTimeout(() => {
+      const modal = document.createElement('div');
+      modal.className = 'modal-backdrop';
+      modal.innerHTML = `
+        <div class="card w-[700px] max-h-[80vh] flex flex-col">
+          <div class="p-4 border-b border-[#262633] flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Build #${b.number} Logs</div>
+              <div class="text-xs text-[#8a8a9e]">${p.name} · ${b.profile} · ${b.status}</div>
+            </div>
+            <button onclick="this.closest('.modal-backdrop').remove()" class="text-[#8a8a9e] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="flex-1 overflow-y-auto scrollbar p-4 bg-[#0a0a0f] mono text-[11px]">
+            ${renderBuildLog(b)}
+            ${b.status === 'Failed' ? `<div class="log-line log-error">✗ Build failed: ${b.error || 'Unknown error'}</div>` : ''}
+            ${b.status === 'Completed' ? `<div class="log-line log-success">✓ Build completed in ${formatDuration(b.duration)}</div>` : ''}
+            ${b.status === 'Cancelled' ? `<div class="log-line log-warn">⚠ Build cancelled by user</div>` : ''}
+          </div>
+          <div class="p-3 border-t border-[#262633] flex justify-end gap-2">
+            <button class="btn btn-ghost" onclick="downloadBuildLog('${b.id}')"><i data-lucide="download" class="w-4 h-4"></i>Download log</button>
+            <button class="btn btn-primary" onclick="this.closest('.modal-backdrop').remove()">Close</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      lucide.createIcons();
+    }, 100);
+  }
+
+  function downloadBuildLog(id) {
+    const b = state.builds.find(b => b.id === id);
+    const p = state.projects.find(p => p.id === b.projectId);
+    const content = `Build #${b.number} Log\nProject: ${p.name}\nStatus: ${b.status}\nStarted: ${new Date(b.startedAt).toISOString()}\nDuration: ${formatDuration(b.duration)}\n\n${renderBuildLog(b).replace(/<[^>]+>/g, '')}`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `build-${b.number}.log`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Log downloaded', 'success');
+  }
+
+  function viewBuildArtifacts(id) {
+    const artifact = state.artifacts.find(a => a.buildId === id);
+    if (artifact) {
+      switchView('artifacts');
+      setTimeout(() => downloadArtifact(artifact.id), 300);
+    }
+  }
+
+  // ============ ARTIFACTS ============
+  function renderArtifacts() {
+    const grid = document.getElementById('artifacts-grid');
+    const totalSize = state.artifacts.reduce((s, a) => s + a.size, 0);
+    document.getElementById('artifact-storage-label').textContent = `${totalSize.toFixed(1)} MB of 10 GB used`;
+    document.getElementById('artifact-storage-bar').style.width = Math.min(100, totalSize/1024*100/10*100) + '%';
+
+    if (state.artifacts.length === 0) {
+      grid.innerHTML = '<div class="col-span-2 card p-12 text-center"><i data-lucide="package" class="w-12 h-12 text-[#8a8a9e] mx-auto mb-3"></i><div class="text-sm font-medium mb-1">No artifacts yet</div><div class="text-xs text-[#8a8a9e]">Build a project to generate APK/AAB files</div></div>';
+      lucide.createIcons();
+      return;
+    }
+
+    grid.innerHTML = state.artifacts.map(a => {
+      const p = state.projects.find(p => p.id === a.projectId);
+      const grad = p?.gradient || ['#7c5cff', '#4ad8ff'];
+      return `<div class="card p-4">
+        <div class="flex items-start gap-3 mb-3">
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, ${grad[0]}, ${grad[1]});">
+            <i data-lucide="file-archive" class="w-6 h-6 text-white"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold truncate">${a.name}</div>
+            <div class="text-xs text-[#8a8a9e]">${p?.name} · ${a.profile} · ${a.signed ? 'Signed' : 'Debug-signed'}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-xs mb-3">
+          <div><div class="text-[#8a8a9e]">Size</div><div class="font-medium">${a.size} MB</div></div>
+          <div><div class="text-[#8a8a9e]">SHA256</div><div class="font-medium mono text-[10px]">${a.sha256}</div></div>
+          <div><div class="text-[#8a8a9e]">Created</div><div class="font-medium">${timeAgo(a.createdAt)}</div></div>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-primary flex-1 justify-center" onclick="downloadArtifact('${a.id}')"><i data-lucide="download" class="w-3.5 h-3.5"></i>Download</button>
+          <button class="btn btn-ghost" onclick="shareArtifact('${a.id}')"><i data-lucide="share-2" class="w-3.5 h-3.5"></i></button>
+          <button class="btn btn-ghost" onclick="deleteArtifact('${a.id}')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>`;
+    }).join('');
+    lucide.createIcons();
+  }
+
+  function downloadArtifact(id) {
+    const a = state.artifacts.find(a => a.id === id);
+    if (!a) return;
+    const content = `PackageForge Android Build Artifact
+================================
+File: ${a.name}
+Project: ${state.projects.find(p => p.id === a.projectId)?.name}
+Profile: ${a.profile}
+Signed: ${a.signed}
+SHA256: ${a.sha256}
+Size: ${a.size} MB
+Created: ${new Date(a.createdAt).toISOString()}
+
+[This is a demo artifact. In production, this would be the actual APK/AAB binary.]
+`;
+    const blob = new Blob([content], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = a.name;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Downloading ${a.name}`, 'success');
+  }
+
+  function shareArtifact(id) {
+    const a = state.artifacts.find(a => a.id === id);
+    const url = `https://packageforge.dev/artifacts/${a.id}?token=demo_${uid()}`;
+    navigator.clipboard.writeText(url).then(() => {
+      showToast('Download link copied to clipboard', 'success');
+    }).catch(() => {
+      showToast('Link: ' + url, 'info', 4000);
+    });
+  }
+
+  function deleteArtifact(id) {
+    const a = state.artifacts.find(a => a.id === id);
+    confirmAction('Delete artifact?', `"${a.name}" will be permanently deleted.`, () => {
+      state.artifacts = state.artifacts.filter(x => x.id !== id);
+      renderArtifacts();
+      showToast('Artifact deleted', 'success');
+    });
+  }
+
+  function downloadAllArtifacts() {
+    if (state.artifacts.length === 0) { showToast('No artifacts to download', 'warn'); return; }
+    state.artifacts.forEach((a, i) => {
+      setTimeout(() => downloadArtifact(a.id), i * 500);
+    });
+  }
+
+  // ============ TEMPLATES ============
+  function renderTemplates() {
+    const grid = document.getElementById('templates-grid');
+    grid.innerHTML = Object.entries(templates).map(([key, t]) => `
+      <div class="card overflow-hidden hover:border-[#7c5cff] transition-colors cursor-pointer" onclick="useTemplate('${key}')">
+        <div class="h-32 relative" style="background: linear-gradient(135deg, ${t.gradient[0]}, ${t.gradient[1]});">
+          <div class="absolute inset-0 flex items-center justify-center">
+            <i data-lucide="${t.icon}" class="w-12 h-12 text-white/80"></i>
+          </div>
+          ${key === 'platformer' ? '<div class="absolute top-2 right-2"><span class="badge badge-info">Popular</span></div>' : ''}
+        </div>
+        <div class="p-4">
+          <div class="font-semibold mb-1">${t.name}</div>
+          <div class="text-xs text-[#8a8a9e] mb-3">${t.description}</div>
+          <div class="flex gap-1.5">
+            ${t.tags.map(tag => `<span class="badge badge-neutral">${tag}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `).join('');
+    lucide.createIcons();
+  }
+
+  function useTemplate(key) {
+    const t = templates[key];
+    state.files = {
+      'index.html': { type: 'html', content: t.html },
+      'style.css': { type: 'css', content: t.css },
+      'game.js': { type: 'js', content: t.js }
+    };
+    state.openTabs = ['index.html', 'style.css', 'game.js'];
+    state.currentFile = 'index.html';
+    showToast(`Template loaded: ${t.name}`, 'success');
+    switchView('editor');
+    setTimeout(runPreview, 300);
+  }
+
+  // ============ RUNTIME ============
+  function renderRuntime() {
+    const runtimes = [
+      { name: 'Unity 2022 LTS', workers: 3, busy: 1 },
+      { name: 'Unity 2023 LTS', workers: 2, busy: 1 },
+      { name: 'Unity 6', workers: 2, busy: 0 }
+    ];
+    document.getElementById('runtime-grid').innerHTML = runtimes.map(r => `
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-xs text-[#8a8a9e] uppercase tracking-wider">${r.name}</div>
+          <span class="w-2 h-2 rounded-full bg-[#3ddc97] pulse-dot"></span>
+        </div>
+        <div class="text-2xl font-bold mb-1">Healthy</div>
+        <div class="text-xs text-[#8a8a9e]">${r.workers} workers online · ${r.busy} busy</div>
+        <div class="progress-bar mt-3"><div class="progress-fill" style="width: ${r.busy/r.workers*100}%"></div></div>
+      </div>
+    `).join('');
+
+    const activeBuilds = state.builds.filter(b => b.status === 'Building').length;
+    const queuedBuilds = state.builds.filter(b => b.status === 'Queued').length;
+    const completed = state.builds.filter(b => b.status === 'Completed');
+    const avgDuration = completed.length ? Math.floor(completed.reduce((s, b) => s + b.duration, 0) / completed.length) : 0;
+    const successRate = state.builds.length ? Math.floor(completed.length / state.builds.length * 100) : 0;
+
+    document.getElementById('worker-stats').innerHTML = `
+      <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Jobs in queue</span><span class="font-medium">${queuedBuilds}</span></div>
+      <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Currently building</span><span class="font-medium">${activeBuilds}</span></div>
+      <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Avg build time</span><span class="font-medium">${formatDuration(avgDuration)}</span></div>
+      <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">Success rate (all)</span><span class="font-medium text-[#3ddc97]">${successRate}%</span></div>
+      <div class="flex items-center justify-between text-sm"><span class="text-[#8a8a9e]">License status</span><span class="font-medium text-[#3ddc97] flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#3ddc97]"></span>Valid</span></div>
+    `;
+    lucide.createIcons();
+  }
+
+  function refreshRuntime() {
+    renderRuntime();
+    showToast('Runtime status refreshed', 'info', 1200);
+  }
+
+  // ============ SETTINGS ============
+  function loadSettingsForm() {
+    document.getElementById('set-workspace-name').value = state.settings.workspaceName;
+    document.getElementById('set-package-prefix').value = state.settings.packagePrefix;
+    document.getElementById('set-unity-version').value = state.settings.unityVersion;
+    document.getElementById('set-build-profile').value = state.settings.buildProfile;
+    document.getElementById('set-keystore-alias').value = state.settings.keystoreAlias;
+    document.getElementById('set-key-algo').value = state.settings.keyAlgo;
+    document.getElementById('set-api-key').value = state.settings.apiKey;
+    document.getElementById('set-org-id').value = state.settings.orgId;
+    document.querySelectorAll('.toggle[data-toggle]').forEach(t => {
+      t.classList.toggle('on', state.settings.toggles[t.dataset.toggle]);
+    });
+  }
+
+  function toggleSwitch(el) {
+    el.classList.toggle('on');
+    state.settings.toggles[el.dataset.toggle] = el.classList.contains('on');
+  }
+
+  function saveSettings() {
+    state.settings.workspaceName = document.getElementById('set-workspace-name').value;
+    state.settings.packagePrefix = document.getElementById('set-package-prefix').value;
+    state.settings.unityVersion = document.getElementById('set-unity-version').value;
+    state.settings.buildProfile = document.getElementById('set-build-profile').value;
+    state.settings.keystoreAlias = document.getElementById('set-keystore-alias').value;
+    state.settings.keyAlgo = document.getElementById('set-key-algo').value;
+    state.settings.apiKey = document.getElementById('set-api-key').value;
+    state.settings.orgId = document.getElementById('set-org-id').value;
+    try { localStorage.setItem('packageforge-settings', JSON.stringify(state.settings)); } catch(e) {}
+    showToast('Settings saved', 'success');
+  }
+
+  function resetSettings() {
+    confirmAction('Reset settings?', 'All settings will be restored to defaults.', () => {
+      state.settings = {
+        workspaceName: "Alex's Game Studio", packagePrefix: 'com.alexkim',
+        unityVersion: 'Unity 2022 LTS', buildProfile: 'Development',
+        keystoreAlias: 'release-key', keyAlgo: 'RSA 2048',
+        apiKey: 'ucb_1234567890abcdef', orgId: 'org-8f3a2c1b',
+        toggles: { 'cloud-build': true, 'secret-redaction': true, 'hash-verify': true, 'isolated': true, 'auto-preview': true }
+      };
+      loadSettingsForm();
+      showToast('Settings reset to defaults', 'success');
+    });
+  }
+
+  function confirmClearData() {
+    confirmAction('Clear all data?', 'This will delete all projects, builds, artifacts, and assets. This cannot be undone.', () => {
+      localStorage.removeItem('packageforge-settings');
+      location.reload();
+    });
+  }
+
+  function exportData() {
+    const data = {
+      projects: state.projects, builds: state.builds, artifacts: state.artifacts,
+      assets: state.assets.map(a => ({ ...a, dataUrl: undefined })),
+      files: state.files, settings: state.settings, native: state.native,
+      exportedAt: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'packageforge-workspace.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Workspace data exported', 'success');
+  }
+
+  function addNotification(type, title, message) {
+    state.notifications.unshift({ id: uid(), type, title, message, time: Date.now(), read: false });
+    updateNotifBadge();
+  }
+
+  // ============ INIT ============
+  function init() {
+    try {
+      const saved = localStorage.getItem('packageforge-settings');
+      if (saved) state.settings = { ...state.settings, ...JSON.parse(saved) };
+    } catch(e) {}
+
+    renderDashboard();
+    renderEditor();
+    renderAssets();
+    renderNative();
+    renderBuilds();
+    renderArtifacts();
+    renderTemplates();
+    renderRuntime();
+    loadSettingsForm();
+    updateNotifBadge();
+    lucide.createIcons();
+
+    setTimeout(runPreview, 600);
+
+    const activeBuild = state.builds.find(b => b.status === 'Building');
+    if (activeBuild) setTimeout(() => startBuildSimulation(activeBuild.id), 500);
+  }
+
+  init();
+</script>
+
+</body>
+</html>

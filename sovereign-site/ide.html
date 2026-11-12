@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="sovereign"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0f17"><title>Sovereign v4 IDE Workspace</title></head><body>
+<style>
+:root{--bg:#0a0f17;--p:#0f1723;--p2:#131d2b;--l:#22303f;--ls:#1a2634;--t:#e8eef6;--m:#8595a8;--f:#5b6b7d;--g:#37e06b;--c:#5fc8e6;--a:#eeb14b;--r:#fa6a7a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+[data-theme=midnight]{--bg:#06111f;--p:#0c1d30;--p2:#102640;--l:#24405b;--ls:#18304a;--g:#54d6ff;--c:#9bdbff}
+[data-theme=amber]{--bg:#120e09;--p:#1b150e;--p2:#241c12;--l:#3f2e19;--ls:#2e2113;--g:#ffbf4a;--c:#f0d18a}
+[data-theme=violet]{--bg:#0f0b17;--p:#17101f;--p2:#1f1629;--l:#3a2a4f;--ls:#2a1f3b;--g:#b878ff;--c:#8be0f0}
+[data-theme=paper]{color-scheme:light;--bg:#eef2f4;--p:#fff;--p2:#f6f9fa;--l:#d3dde1;--ls:#e3eaec;--t:#152027;--m:#5c6a72;--f:#8b969b;--g:#0a7d46;--c:#146f92;--a:#9a6608;--r:#bd3644}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--t);font:13px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.mono{font-family:var(--mono)}
+header{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;background:var(--p);border-bottom:1px solid var(--l);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:7px;font:800 12px var(--sans);letter-spacing:.11em;white-space:nowrap}
+.bm{display:grid;place-items:center;width:26px;height:26px;border:1px solid color-mix(in srgb,var(--g) 50%,var(--l));border-radius:7px;background:color-mix(in srgb,var(--g) 12%,transparent);color:var(--g);font:700 11px var(--mono)}
+.brand i{color:var(--g);font-style:normal}
+.wstabs{display:flex;align-items:center;gap:3px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.wstabs::-webkit-scrollbar{display:none}
+.wt{display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid transparent;border-radius:7px 7px 0 0;color:var(--m);font:11px var(--mono);white-space:nowrap}
+.wt:hover{color:var(--t);background:var(--p2)}
+.wt.on{color:var(--g);border-color:var(--l);background:var(--bg)}
+.wt b{font-weight:400}
+.wt span.x{color:var(--f);padding:0 2px;font-size:10px}
+.wt span.x:hover{color:var(--r)}
+.hact{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn{border:1px solid var(--l);border-radius:7px;background:var(--p2);padding:5px 9px;font-size:11px;font-weight:600;transition:.12s}
+.btn:hover{border-color:color-mix(in srgb,var(--g) 55%,var(--l));color:var(--g)}
+.btn.p{background:linear-gradient(100deg,var(--g),color-mix(in srgb,var(--g) 60%,#0a8));color:#06120a;border-color:transparent}
+.btn.t{border-color:transparent;background:none;padding:5px 7px}
+main{flex:1;display:grid;grid-template-columns:252px minmax(0,1fr) 336px;min-height:0;overflow:hidden}
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--p);border-right:1px solid var(--l)}
+.panel:last-child{border-right:0;border-left:1px solid var(--l)}
+.ph{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;border-bottom:1px solid var(--ls);background:var(--p2);flex-shrink:0;font:9px var(--mono);letter-spacing:.08em;color:var(--f)}
+.ph .t2{color:var(--c)}
+.ph .sp{margin-left:auto}
+.ico{width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--l);border-radius:5px;color:var(--m);font-size:10px}
+.ico:hover{color:var(--g);border-color:var(--g)}
+.tree{flex:1;overflow:auto;padding:5px}
+.tr{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:4px 6px;border-radius:5px;color:var(--m);font:11px var(--mono)}
+.tr:hover{background:var(--p2);color:var(--t)}
+.tr.dir{color:var(--c)}
+.tr .mt{margin-left:auto;color:var(--f);font-size:9px}
+.pathbar{display:flex;align-items:center;gap:6px;padding:4px 9px;border-bottom:1px solid var(--ls);font:10px var(--mono);color:var(--c);background:var(--p2)}
+.rsec{border-top:1px solid var(--l);flex-shrink:0;display:flex;flex-direction:column;max-height:46%}
+.sbox{display:flex;align-items:center;gap:5px;margin:6px 8px;padding:4px 7px;border:1px solid var(--l);border-radius:6px;background:var(--bg);color:var(--m)}
+.sbox input{flex:1;min-width:0;border:0;background:none;color:var(--t);outline:0;font-size:10px}
+.rlist{flex:1;overflow:auto;padding:0 5px 6px}
+.rr{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:5px}
+.rr:hover{background:var(--p2)}
+.rr>div{min-width:0;flex:1}
+.rr b{display:block;font:10px var(--mono);color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr small{display:block;font-size:9px;color:var(--m)}
+.rr button{font:9px var(--mono);border:1px solid var(--l);border-radius:5px;padding:2px 6px;color:var(--m)}
+.rr button:hover{color:var(--g);border-color:var(--g)}
+.quick{display:flex;gap:4px;overflow-x:auto;padding:5px 7px;border-bottom:1px solid var(--ls);scrollbar-width:none;flex-shrink:0}
+.quick::-webkit-scrollbar{display:none}
+.qc{white-space:nowrap;border:1px solid var(--l);border-radius:99px;color:var(--c);padding:2px 7px;font:9px var(--mono);background:var(--p2)}
+.qc:hover{border-color:var(--c);background:var(--bg)}
+.out{flex:1;overflow:auto;padding:9px 11px;font:11px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg)}
+.out div{min-height:1px}
+.o-ok{color:var(--g)}.o-err{color:var(--r)}.o-warn{color:var(--a)}.o-dim{color:var(--f)}.o-cmd{color:var(--c)}
+.trow{display:flex;align-items:center;gap:7px;padding:6px 9px;border-top:1px solid var(--l);background:var(--p2);flex-shrink:0}
+.prompt{font:11px var(--mono);color:var(--g);white-space:nowrap}
+#tin{flex:1;min-width:0;border:0;background:none;color:var(--t);outline:0;font:11px var(--mono)}
+.run{width:26px;height:22px;border:1px solid color-mix(in srgb,var(--g) 40%,var(--l));border-radius:5px;background:color-mix(in srgb,var(--g) 10%,transparent);color:var(--g);font-size:11px}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px}
+.mc{border:1px solid var(--ls);border-radius:8px;background:var(--p2);padding:7px 8px;min-width:0}
+.mc .ml{display:flex;justify-content:space-between;font:8px var(--mono);letter-spacing:.07em;color:var(--f)}
+.mc .ml span{color:var(--c)}
+.mc b{display:block;font:700 15px var(--mono);margin-top:3px}
+.mc small{display:block;font-size:8px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:3px;background:var(--l);border-radius:99px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:2%;background:var(--g);transition:width .3s}
+.card{border-top:1px solid var(--l);padding:7px;display:flex;flex-direction:column;min-height:0}
+.card.hd{flex-direction:row;align-items:center;gap:7px;padding:6px 9px;font:9px var(--mono);color:var(--f);letter-spacing:.08em}
+.ps{display:flex;align-items:center;gap:6px;padding:4px 9px;font:10px var(--mono);color:var(--m)}
+.ps b{font-weight:600;color:var(--t);font-family:var(--sans);font-size:10px}
+.ps small{flex:1;color:var(--f)}
+.ps .st{font:8px var(--mono);color:var(--f)}
+.ps.done .st{color:var(--g)}.ps.run .st{color:var(--c)}.ps.err .st{color:var(--r)}
+.blog{height:74px;overflow:auto;margin:4px 7px 0;padding:6px;border:1px solid var(--ls);border-radius:6px;background:var(--bg);font:9px/1.55 var(--mono);color:var(--m);white-space:pre-wrap}
+.pv{display:flex;flex-direction:column;flex:1;min-height:120px;border-top:1px solid var(--l);margin-top:5px}
+.pvcap{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;font:8px var(--mono);color:var(--f);background:var(--p2)}
+.pvcap span:first-child{color:var(--c);letter-spacing:.07em}
+.pvcap span:last-child{margin-left:auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{flex:1;width:100%;border:0;background:#fff;min-height:100px}
+footer{display:flex;align-items:center;gap:10px;height:26px;padding:0 12px;background:var(--p);border-top:1px solid var(--l);font:9px var(--mono);color:var(--f);flex-shrink:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+footer::-webkit-scrollbar{display:none}
+footer b{font-weight:400;color:var(--m)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);display:inline-block;flex-shrink:0;box-shadow:0 0 7px color-mix(in srgb,var(--g) 70%,transparent)}
+.empty{padding:14px 10px;text-align:center;font-size:10px;line-height:1.7;color:var(--f)}
+.mob{display:none}
+dialog{border:1px solid var(--l);border-radius:10px;background:var(--p);color:var(--t);padding:0;width:min(560px,calc(100vw - 20px));max-height:min(84vh,720px);overflow:auto;box-shadow:0 24px 70px #000a}
+dialog::backdrop{background:#04070bcc;backdrop-filter:blur(3px)}
+.dlg{padding:16px;position:relative}
+.dlg h2{font-size:15px;margin:2px 0 8px;letter-spacing:-.02em}
+.dlg p.c{font-size:11px;line-height:1.6;color:var(--m);margin:0 0 10px}
+.x{position:absolute;right:9px;top:7px;width:24px;height:24px;border:1px solid var(--l);border-radius:5px;color:var(--m);font-size:14px}
+.x:hover{color:var(--r)}
+.lbl{display:block;font:9px var(--mono);letter-spacing:.07em;color:var(--f);margin:9px 0 3px}
+.in{width:100%;border:1px solid var(--l);border-radius:6px;background:var(--bg);color:var(--t);padding:6px 8px;outline:0;font:11px var(--mono)}
+.note{font-size:9px;line-height:1.6;color:var(--m);border:1px solid var(--ls);border-radius:6px;background:var(--p2);padding:7px;margin:9px 0}
+.note span{color:var(--g)}
+.da{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+textarea.in{min-height:260px;resize:vertical;line-height:1.6;font-size:11px}
+#edDlg{width:min(820px,calc(100vw - 20px))}
+.err{color:var(--r);font-size:10px;margin-top:4px}
+#palIn{width:100%;border:1px solid var(--l);border-radius:7px;background:var(--bg);color:var(--t);padding:8px 10px;outline:0;margin-bottom:8px}
+.pres{max-height:340px;overflow:auto}
+.pr{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 7px;border-radius:5px;color:var(--m)}
+.pr:hover,.pr.sel{background:var(--p2);color:var(--t)}
+.pr code{font:10px var(--mono);color:var(--c);min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr em{font-size:9px;font-style:normal;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr i{font:8px var(--mono);color:var(--f);font-style:normal}
+.toasts{position:fixed;right:10px;bottom:34px;z-index:60;display:grid;gap:5px}
+.toast{border:1px solid color-mix(in srgb,var(--g) 45%,var(--l));background:var(--p2);border-radius:6px;padding:6px 10px;font-size:10px;box-shadow:0 8px 26px #0008;max-width:min(330px,90vw)}
+.toast.e{border-color:var(--r)}
+body.glow .bm{box-shadow:0 0 18px color-mix(in srgb,var(--g) 40%,transparent)}
+body.glow .btn.p{box-shadow:0 0 18px color-mix(in srgb,var(--g) 35%,transparent)}
+@media(max-width:1080px){main{grid-template-columns:220px minmax(0,1fr) 290px}}
+@media(max-width:900px){
+ main{grid-template-columns:1fr}
+ .panel{display:none;border:0}
+ .panel.on{display:flex}
+ .mob{display:flex;gap:3px;padding:5px 8px;background:var(--p);border-bottom:1px solid var(--l);flex-shrink:0}
+ .mob button{flex:1;padding:6px;border:1px solid transparent;border-radius:6px;font:11px var(--mono);color:var(--m)}
+ .mob button.on{background:var(--p2);border-color:var(--l);color:var(--g)}
+ .brand b{display:none}
+}
+</style>
+<header>
+  <div class="brand"><span class="bm">›_</span><span>SOVEREIGN<i>.</i></span><b style="font:800 9px var(--mono);color:var(--f);margin-left:2px">v4</b></div>
+  <div class="wstabs" id="wsTabs"></div>
+  <div class="hact">
+    <button class="btn t" id="palB" title="Command palette (Ctrl+K)">⌘K</button>
+    <button class="btn" id="ghB"><span id="ghLbl">● GitHub</span></button>
+    <button class="btn t" id="setB" title="Settings">⚙</button>
+  </div>
+</header>
+
+<div class="mob" id="mobTabs">
+  <button data-p="files" class="on">Files</button>
+  <button data-p="term">Terminal</button>
+  <button data-p="build">Build</button>
+</div>
+
+<main>
+  <aside class="panel on" id="pFiles">
+    <div class="ph"><span class="t2">EXPLORER</span><span class="sp"></span>
+      <button class="ico" id="newFile" title="New file">＋</button>
+      <button class="ico" id="newDir" title="New folder">▱</button>
+      <button class="ico" id="newWs" title="New workspace">⊞</button>
+    </div>
+    <div class="pathbar"><span id="curPath">~/</span></div>
+    <div class="tree" id="tree"></div>
+    <div class="rsec">
+      <div class="ph" style="border-top:1px solid var(--l)"><span class="t2">GITHUB</span><span class="sp"></span><button class="ico" id="reload" title="Refresh">↻</button></div>
+      <label class="sbox">⌕<input id="repoQ" type="search" placeholder="Search public repos…" autocomplete="off"></label>
+      <div class="rlist" id="rlist"><p class="empty">Search to browse real public repositories.</p></div>
+    </div>
+  </aside>
+
+  <section class="panel" id="pTerm">
+    <div class="ph"><span class="t2">TERMINAL</span><span>pwsh · virtual fs</span><span class="sp"></span>
+      <button class="ico" id="clr" title="Clear">⌫</button>
+    </div>
+    <div class="quick" id="quick"></div>
+    <div class="out" id="out"></div>
+    <form class="trow" id="tform" autocomplete="off">
+      <label class="prompt" for="tin">PS <span id="cwd">~</span>&gt;</label>
+      <input id="tin" type="text" spellcheck="false" autocomplete="off" placeholder="type a command — or help">
+      <button class="run" type="submit" aria-label="Run">↵</button>
+    </form>
+  </section>
+
+  <aside class="panel" id="pBuild">
+    <div class="ph"><span class="t2">TELEMETRY</span><span>measured</span></div>
+    <div class="mets">
+      <article class="mc"><div class="ml">FPS <span>⌁</span></div><b id="mFps">—</b><small>requestAnimationFrame</small><div class="bar"><i id="mFpsB"></i></div></article>
+      <article class="mc"><div class="ml">FRAME LAG <span>◷</span></div><b id="mLag">—</b><small>worst ms over budget</small><div class="bar"><i id="mLagB" style="background:var(--a)"></i></div></article>
+      <article class="mc"><div class="ml">LONG TASKS <span>▮</span></div><b id="mLt">—</b><small id="mLtD">no &gt;50ms blocks</small><div class="bar"><i id="mLtB" style="background:var(--c)"></i></div></article>
+      <article class="mc"><div class="ml">JS HEAP <span>▤</span></div><b id="mMem">—</b><small id="mMemD">checking</small><div class="bar"><i id="mMemB" style="background:var(--c)"></i></div></article>
+    </div>
+    <div class="card hd" style="justify-content:space-between"><span>BUILD PIPELINE</span><select class="in" id="projSel" style="width:auto;max-width:150px;padding:2px 5px;font-size:9px"></select></div>
+    <div class="ps" data-s="install"><b>01</b><small>Install — virtual package graph</small><span class="st">READY</span></div>
+    <div class="ps" data-s="lint"><b>02</b><small>Lint — validate project files</small><span class="st">READY</span></div>
+    <div class="ps" data-s="build"><b>03</b><small>Build — inline CSS &amp; JS</small><span class="st">READY</span></div>
+    <div class="ps" data-s="preview"><b>04</b><small>Preview — sandboxed frame</small><span class="st">READY</span></div>
+    <div style="display:flex;gap:5px;padding:2px 7px 5px">
+      <button class="btn p" id="buildBtn" style="flex:1">Run pipeline →</button>
+      <button class="btn" id="newApp" title="Create app">＋</button>
+    </div>
+    <div class="blog" id="blog">Build output appears here.</div>
+    <div class="pv">
+      <div class="pvcap"><span>APP PREVIEW</span><span id="pvUrl">no preview</span></div>
+      <iframe id="pv" sandbox="allow-scripts allow-forms allow-modals" title="Preview" srcdoc="&lt;body style='font:12px system-ui;color:#64748b;display:grid;place-items:center;height:100vh;margin:0;background:#f8fafc'&gt;Run the pipeline to preview a project&lt;/body&gt;"></iframe>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span><i class="dot"></i> LOCAL ONLY</span>
+  <span>storage <b id="sSt">—</b></span>
+  <span id="sGit">github disconnected</span>
+  <span id="sLat">latency —</span>
+  <span id="sCmd">0 commands</span>
+  <span style="margin-left:auto">state v4 · <b id="sPersist">persisted</b></span>
+</footer>
+
+<dialog id="ghDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Connect GitHub</h2>
+  <p class="c">Public browsing works without a token. A personal access token lifts rate limits and unlocks private repos.</p>
+  <label class="lbl" for="tok">PERSONAL ACCESS TOKEN</label>
+  <input id="tok" class="in" type="password" autocomplete="off" placeholder="github_pat_…" spellcheck="false">
+  <p class="note"><span>◈</span> Stored in this browser's localStorage only. Sent to api.github.com only — never included in exports.</p>
+  <div class="err" id="ghErr" role="alert"></div>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="valBtn" type="button">Validate &amp; connect</button></div>
+  <button class="btn t" id="disBtn" type="button" style="color:var(--r);margin-top:6px;padding-left:0;display:none">Disconnect and clear token</button>
+</form></dialog>
+
+<dialog id="edDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2 id="edTitle">Edit file</h2>
+  <label class="lbl" for="edPath">PATH</label><input id="edPath" class="in" type="text" spellcheck="false">
+  <label class="lbl" for="edBody">CONTENTS</label><textarea id="edBody" class="in" spellcheck="false"></textarea>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="edSave" type="button">Save locally</button></div>
+</form></dialog>
+
+<dialog id="palDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Command palette</h2>
+  <input id="palIn" type="search" placeholder="commands, files, actions…" autocomplete="off">
+  <div class="pres" id="pres"></div>
+  <p class="note" style="margin:8px 0 0">↑↓ navigate · ↵ select · esc close</p>
+</form></dialog>
+
+<dialog id="crDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2 id="crTitle">Create</h2>
+  <div id="crFields"></div>
+  <div class="err" id="crErr" role="alert"></div>
+  <div class="da"><button class="btn" value="cancel">Cancel</button><button class="btn p" id="crOk" type="button">Create</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form class="dlg" method="dialog">
+  <button class="x" value="cancel" aria-label="Close">×</button>
+  <h2>Settings</h2>
+  <label class="lbl" for="themeSel">THEME</label>
+  <select id="themeSel" class="in"><option value="sovereign">Sovereign Green</option><option value="midnight">Midnight Blue</option><option value="amber">Amber Terminal</option><option value="violet">Violet Circuit</option><option value="paper">Paper Light</option></select>
+  <label class="lbl" for="fontSel">TERMINAL FONT SIZE</label>
+  <select id="fontSel" class="in"><option value="10">10 px</option><option value="11">11 px</option><option value="12">12 px</option><option value="13">13 px</option></select>
+  <label class="lbl"><input id="glowT" type="checkbox"> Accent glow</label>
+  <p class="note">Preferences are stored in this browser. Export/import covers files and settings.</p>
+  <div class="da"><button class="btn" value="cancel">Close</button></div>
+  <button class="btn" id="expB" type="button" style="width:100%;margin-top:4px">↓ Export workspace</button>
+  <button class="btn" id="impB" type="button" style="width:100%;margin-top:5px">↑ Import workspace</button>
+  <input id="impFile" type="file" accept="application/json,.json" hidden>
+</form></dialog>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var $$=function(s){return [].slice.call(document.querySelectorAll(s))};
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function bytes(n){if(!n)return'0 B';var u=['B','KB','MB','GB'],i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));return (n/Math.pow(1024,i)).toFixed(i?1:0)+' '+u[i]}
+function ago(t){var s=Math.floor((Date.now()-t)/1000);return s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'}
+function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s}
+var Store={ok:true,
+ get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){this.ok=false;return d}},
+ set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){this.ok=false;return false}},
+ del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+/* ---------- project templates ---------- */
+function tplLanding(n){
+ var html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+'</title><link rel="stylesheet" href="styles.css"></head>\n<body><header><b>'+esc(n)+'</b><nav><a href="#f">Features</a><a href="#d">Docs</a></nav></header>\n<main><p class="ey">BUILT IN SOVEREIGN</p><h1>Ship it<br><span>without leaving the browser.</span></h1>\n<p class="lede">This page is a real file in your local workspace. Edit it, rerun the pipeline, and the preview below updates with your code.</p>\n<button id="c">Clicked 0 times</button></main>\n<section id="f" class="grid"><article><h3>Virtual filesystem</h3><p>Files persist in this browser.</p></article><article><h3>Honest builds</h3><p>Bundle and preview — nothing is published.</p></article><article><h3>Local by default</h3><p>No account, no telemetry.</p></article></section>\n<footer>'+esc(n)+' · local preview</footer>\n<script src="app.js"><\/script></body></html>';
+ var css='*{box-sizing:border-box}body{margin:0;background:#0b111b;color:#eaf0f7;font:16px/1.6 system-ui,sans-serif}\nheader{display:flex;align-items:center;gap:18px;padding:16px 6vw;border-bottom:1px solid #253244}\nheader b{color:#37e06b;letter-spacing:.06em}header nav a{color:#8595a8;text-decoration:none;margin-left:14px;font-size:14px}\nmain{padding:8vh 6vw 5vh;max-width:860px}.ey{font:11px ui-monospace,monospace;letter-spacing:.18em;color:#37e06b}\nh1{font-size:clamp(30px,6vw,54px);line-height:1.05;letter-spacing:-.03em;margin:14px 0}h1 span{color:#8595a8}\n.lede{color:#8595a8;max-width:540px}button{margin-top:18px;background:linear-gradient(100deg,#37e06b,#0dcf69);color:#06120a;border:0;border-radius:9px;padding:10px 16px;font-weight:700;cursor:pointer}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;padding:0 6vw 7vh}\narticle{border:1px solid #253244;border-radius:12px;padding:16px;background:#111a27}article h3{margin:0 0 6px;font-size:15px}article p{margin:0;color:#8595a8;font-size:14px}\nfooter{padding:18px 6vw;border-top:1px solid #253244;color:#8595a8;font:12px ui-monospace,monospace}';
+ var js='var n=0,b=document.getElementById("c");if(b){b.onclick=function(){n++;b.textContent="Clicked "+n+" times"}}';
+ return {index:{html:html,css:css,js:js}};
+}
+function tplDocs(n){
+ var html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+' docs</title><link rel="stylesheet" href="styles.css"></head>\n<body><header>'+esc(n)+' · documentation</header><main><nav><a href="#i">Introduction</a><a href="#s">Setup</a></nav>\n<div><h1>'+esc(n)+'</h1><p>Generated inside Sovereign. Edit this file, then rerun the pipeline.</p>\n<h2 id="i">Introduction</h2><p>Every file in this project is stored in your browser.</p>\n<h2 id="s">Setup</h2><p>Run <code>npm install</code> in the terminal — it reports the virtual package graph.</p></div></main></body></html>';
+ var css='body{margin:0;font:16px/1.7 Georgia,serif;color:#12242c;background:#fbfdfd}header{padding:20px 7vw;border-bottom:1px solid #dbe6e8;font:12px ui-monospace,monospace;color:#0a7d46}main{display:grid;grid-template-columns:160px 1fr;gap:26px;padding:26px 7vw;max-width:1000px}nav a{display:block;color:#5c6a72;text-decoration:none;padding:3px 0;font:13px system-ui}h1{font-size:30px;margin:0 0 4px}h2{margin-top:26px;font-size:19px}code{background:#eef4f4;padding:1px 4px;border-radius:3px}@media(max-width:640px){main{grid-template-columns:1fr}}';
+ return {index:{html:html,css:css,js:''}};
+}
+function tplBlank(n){
+ return {index:{html:'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+esc(n)+'</title></head>\n<body style="font:16px system-ui;padding:8vw"><h1>'+esc(n)+'</h1><p>Start editing this file in the explorer.</p></body></html>',css:'',js:''}};
+}
+function addProject(files,name,tpl){
+ files[name]={type:'dir'};
+ files[name+'/index.html']={type:'file',content:tpl.index.html};
+ if(tpl.index.css)files[name+'/styles.css']={type:'file',content:tpl.index.css};
+ if(tpl.index.js)files[name+'/app.js']={type:'file',content:tpl.index.js};
+}
+
+/* ---------- state ---------- */
+var KEY='sov.v4';
+var README=['# Sovereign v4 — local workspace','',
+'Everything in here lives in this browser. Nothing is published, nothing runs on your machine.','',
+'## Try','','- `help` — every command','- `ls -la` · `cat site/index.html` · `tree`','- `create-app my-app landing` then `build`',
+'- `git clone sindresorhus/awesome` — real file contents via the GitHub contents API','- `perf` — measured main-thread stats','- `Ctrl+K` — palette across commands, files and actions',''].join('\n');
+function seed(){
+ var files={'README.md':{type:'file',content:README},'hello.js':{type:'file',content:'console.log("hello from Sovereign v4");\n'}};
+ addProject(files,'site',tplLanding('site'));
+ return {v:4,active:'main',workspaces:{main:{name:'main',files:files,cwd:'',project:'site',git:{init:true,staged:[],commits:[]},history:[],builds:{},created:Date.now()}},
+  settings:{theme:'sovereign',font:11,glow:false},log:[],token:'',gh:{repos:[],latency:null,user:null,q:''}};
+}
+var S=Store.get(KEY,null);
+if(!S||S.v!==4||!S.workspaces||!S.workspaces[S.active])S=seed();
+function save(){Store.set(KEY,S)}
+function W(){return S.workspaces[S.active]}
+function FS(){return W().files}
+
+/* ---------- fs ---------- */
+function join(base,p){
+ if(p===undefined||p===null||p==='')p='.';
+ var parts;
+ if(p==='~'||p==='/')parts=[];
+ else if(p.charAt(0)==='/'||p.charAt(0)==='~')parts=p.replace(/^~\/?/,'').split('/');
+ else parts=(base?base.split('/'):[]).concat(p.split('/'));
+ var out=[];
+ for(var i=0;i<parts.length;i++){var s=parts[i];if(!s||s==='.')continue;if(s==='..'){out.pop();continue}out.push(s)}
+ return out.join('/');
+}
+function isDir(p){var f=FS();if(!p)return true;if(f[p]&&f[p].type==='dir')return true;
+ for(var k in f){if(k.indexOf(p+'/')===0)return true}return false}
+function listDir(p){
+ var f=FS(),pre=p?p+'/':'',set={},k,rest,seg;
+ for(k in f){
+  if(k.indexOf(pre)!==0)continue;
+  rest=k.slice(pre.length);if(!rest)continue;
+  seg=rest.split('/')[0];
+  if(seg)set[seg]={name:seg,dir:rest.indexOf('/')>0||(f[pre+seg]&&f[pre+seg].type==='dir')};
+ }
+ var a=Object.keys(set).map(function(n){return set[n]});
+ a.sort(function(x,y){if(x.dir!==y.dir)return x.dir?-1:1;return x.name<y.name?-1:1});
+ return a;
+}
+function writeFile(p,c,append){
+ var f=FS(),d=p.split('/').slice(0,-1).join('/');
+ if(d&&!isDir(d))return'No such directory: '+d;
+ var prev=(f[p]&&f[p].type==='file')?f[p].content:'';
+ f[p]={type:'file',content:append?prev+c:c};
+ return null;
+}
+function rmPath(p){var f=FS(),n=0,k;for(k in f){if(k===p||k.indexOf(p+'/')===0){delete f[k];n++}}return n}
+function logEvent(label,kind){
+ S.log.push({t:Date.now(),label:label,kind:kind||'shell'});
+ if(S.log.length>250)S.log=S.log.slice(-250);save();
+}
+
+/* ---------- terminal ---------- */
+var out=$('#out'),tin=$('#tin');
+function print(txt,cls){
+ var frag=document.createDocumentFragment();
+ String(txt).split('\n').forEach(function(line){
+  var d=document.createElement('div');
+  if(cls)d.className='o-'+cls;
+  d.textContent=line||' ';
+  frag.appendChild(d);
+ });
+ out.appendChild(frag);out.scrollTop=out.scrollHeight;
+}
+function cwdLabel(){var c=W().cwd;return c?'~/'+c:'~'}
+function syncPrompt(){var v=cwdLabel();$('#cwd').textContent=v;$('#curPath').textContent=v+'/'}
+function args(s){
+ var o=[],cur='',q=null;
+ for(var i=0;i<s.length;i++){var c=s.charAt(i);
+  if(q){if(c===q){q=null;continue}cur+=c}
+  else if(c==='"'||c==="'"){q=c}
+  else if(c===' '){if(cur){o.push(cur);cur=''}}
+  else cur+=c;
+ }
+ if(cur)o.push(cur);return o;
+}
+
+/* ---------- command registry ---------- */
+var CMDS=[];
+function cmd(o){CMDS.push(o);return o}
+function findCmd(n){for(var i=0;i<CMDS.length;i++){if(CMDS[i].n===n||(CMDS[i].al||[]).indexOf(n)>=0)return CMDS[i]}return null}
+
+cmd({n:'help',a:'[command]',c:'system',d:'List every command, or detail one',run:function(a){
+ if(a[0]){var c=findCmd(a[0]);if(!c){print('No such command: '+a[0],'err');return}
+  print(c.n+(c.a?' '+c.a:''),'ok');print(c.d);print('runs on: '+c.w,'dim');return}
+ var g={};
+ CMDS.forEach(function(c){if(!c.h){(g[c.c]=g[c.c]||[]).push(c)}});
+ print('Sovereign Shell 2.0 · '+CMDS.filter(function(c){return !c.h}).length+' commands','ok');
+ Object.keys(g).forEach(function(k){
+  print('');print('  '+k.toUpperCase(),'cmd');
+  g[k].forEach(function(c){print('   '+pad(c.n+(c.a?' '+c.a:''),32)+c.d)});
+ });
+}});
+cmd({n:'clear',al:['cls'],c:'system',d:'Clear the terminal buffer',w:'browser',run:function(){out.innerHTML=''}});
+cmd({n:'pwd',c:'files',d:'Print the current directory',w:'local fs',run:function(){print('/'+W().cwd)}});
+cmd({n:'whoami',c:'system',d:'Local session identity',w:'browser',run:function(){print('sovereign@local · no account · no telemetry')}});
+cmd({n:'date',c:'system',d:'Current local date and time',w:'browser',run:function(){print(new Date().toString())}});
+cmd({n:'version',al:['ver'],c:'system',d:'Shell and state version',w:'browser',run:function(){print('Sovereign v4 · state v'+S.v+' · '+CMDS.length+' commands')}});
+cmd({n:'theme',a:'<name>',c:'system',d:'sovereign | midnight | amber | violet | paper',w:'browser',run:function(a){
+ var names=['sovereign','midnight','amber','violet','paper'];
+ if(!a[0]){print('available: '+names.join(', '));print('current: '+S.settings.theme);return}
+ if(names.indexOf(a[0])<0){print('unknown theme: '+a[0],'err');return}
+ S.settings.theme=a[0];save();applySettings();print('theme → '+a[0],'ok');
+}});
+cmd({n:'perf',c:'system',d:'Measured main-thread performance counters',w:'browser',run:function(){
+ print('  FPS            '+perf.fps+'  (requestAnimationFrame samples)','ok');
+ print('  frame lag      '+perf.lag+' ms over 16.7 ms budget');
+ print('  long tasks     '+perf.lt+' block(s) > 50 ms'+(perf.worst?' · worst '+perf.worst+' ms':''));
+ print('  JS heap        '+(perf.mem?perf.mem.toFixed(1)+' MB':'n/a — performance.memory not exposed'));
+ print('  storage        '+$('#sSt').textContent);
+ print('These are real browser counters. There is no host CPU, RAM or process access.','dim');
+}});
+cmd({n:'ps',c:'system',d:'Task table — browser main thread only',w:'browser',run:function(){
+ print('  TASK              VALUE');
+ print('  rendering         '+perf.fps+' fps');
+ print('  long tasks        '+perf.lt);
+ print('  heap              '+(perf.mem?perf.mem.toFixed(1)+' MB':'n/a'));
+ print('No host processes are visible to a browser. This is the honest ceiling.','warn');
+}});
+cmd({n:'ls',al:['dir'],a:'[-la] [path]',c:'files',d:'List directory contents',w:'local fs',run:function(a){
+ var lng=false,tgt=null;
+ a.forEach(function(x){if(x==='-l'||x==='-la'||x==='-a')lng=true;else tgt=x});
+ var p=join(W().cwd,tgt||'.');
+ if(!isDir(p)){
+  var f=FS()[p];
+  if(f)print(p.split('/').pop()+'  '+bytes((f.content||'').length));
+  else print('Not found: '+(tgt||p),'err');
+  return;
+ }
+ var items=listDir(p);
+ if(!items.length){print('(empty directory)','dim');return}
+ items.forEach(function(it){
+  var fp=p?p+'/'+it.name:it.name;
+  var size=it.dir?'—':bytes((FS()[fp].content||'').length);
+  print(it.dir?'d  '+it.name+'/':'−  '+it.name+(lng?pad('',Math.max(1,26-it.name.length))+size:''));
+ });
+}});
+cmd({n:'cd',a:'[path]',c:'files',d:'Change directory',w:'local fs',run:function(a){
+ var p=join(W().cwd,a[0]||'~');
+ if(!isDir(p)){print('No such directory: '+(a[0]||'~'),'err');return}
+ W().cwd=p;save();renderTree();syncPrompt();
+}});
+cmd({n:'mkdir',a:'<dir>',c:'files',d:'Create a directory',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: mkdir <dir>','err');return}
+ var p=join(W().cwd,a[0]);
+ if(p&&isDir(p)){print('Already exists: '+p,'warn');return}
+ FS()[p]={type:'dir'};save();renderTree();print('created '+p+'/','ok');
+}});
+cmd({n:'touch',a:'<file>',c:'files',d:'Create an empty file',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: touch <file>','err');return}
+ var p=join(W().cwd,a[0]);
+ if(FS()[p]){print('Already exists: '+p,'warn');return}
+ var e=writeFile(p,'');if(e){print(e,'err');return}
+ save();renderTree();print('created '+p,'ok');
+}});
+cmd({n:'cat',a:'<file>',c:'files',d:'Print a file',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: cat <file>','err');return}
+ var f=FS()[join(W().cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file: '+a[0],'err');return}
+ print(f.content||'(empty)');
+}});
+cmd({n:'write',a:'<file> <text>',c:'files',d:'Overwrite a file',w:'local fs',run:function(a){
+ if(a.length<2){print('usage: write <file> <text>','err');return}
+ var e=writeFile(join(W().cwd,a[0]),a.slice(1).join(' ')+'\n');
+ if(e){print(e,'err');return}
+ save();renderTree();print('wrote '+join(W().cwd,a[0]),'ok');
+}});
+cmd({n:'append',a:'<file> <text>',c:'files',d:'Append a line to a file',w:'local fs',run:function(a){
+ if(a.length<2){print('usage: append <file> <text>','err');return}
+ var e=writeFile(join(W().cwd,a[0]),a.slice(1).join(' ')+'\n',true);
+ if(e){print(e,'err');return}
+ save();renderTree();print('appended','ok');
+}});
+cmd({n:'echo',a:'<text> [> file]',c:'system',d:'Print text or redirect into a file',w:'browser',run:function(a){
+ var raw=a.join(' '),m=raw.match(/^(.*?)\s*>\s*(\S+)$/);
+ if(m){
+  var p=join(W().cwd,m[2]),e=writeFile(p,m[1].replace(/^["']|["']$/g,'')+'\n');
+  if(e){print(e,'err');return}
+  save();renderTree();print('wrote '+p,'ok');return;
+ }
+ print(raw.replace(/^["']|["']$/g,''));
+}});
+cmd({n:'rm',al:['del'],a:'[-r] <path>',c:'files',d:'Remove a file or directory',w:'local fs',run:function(a){
+ var rec=false,tgt=null;
+ a.forEach(function(x){if(x==='-r'||x==='-rf')rec=true;else tgt=x});
+ if(!tgt){print('usage: rm [-r] <path>','err');return}
+ var p=join(W().cwd,tgt);
+ if(!p){print('Refusing to remove the workspace root','err');return}
+ if(!FS()[p]&&!isDir(p)){print('Not found: '+tgt,'err');return}
+ if(isDir(p)&&!rec){print('is a directory — use rm -r','err');return}
+ var n=rmPath(p);save();renderTree();renderProj();print('removed '+n+' item(s)','ok');
+}});
+cmd({n:'tree',a:'[path]',c:'files',d:'ASCII tree of the workspace',w:'local fs',run:function(a){
+ var root=join(W().cwd,a[0]||'.'),lines=[];
+ (function walk(p,d){
+  listDir(p).forEach(function(it){
+   var full=p?p+'/'+it.name:it.name;
+   lines.push(new Array(d+1).join('  ')+(d?'└─ ':'')+it.name+(it.dir?'/':''));
+   if(it.dir&&d<4)walk(full,d+1);
+  });
+ })(root,0);
+ print(root+'/','ok');print(lines.length?lines.join('\n'):'(empty)');
+}});
+cmd({n:'open',al:['edit'],a:'<file>',c:'files',d:'Open a file in the editor',w:'browser',run:function(a){
+ if(!a[0]){print('usage: open <file>','err');return}
+ var p=join(W().cwd,a[0]),f=FS()[p];
+ if(!f||f.type!=='file'){print('No such file: '+a[0],'err');return}
+ openEditor(p);
+}});
+cmd({n:'find',a:'<term>',c:'files',d:'Find files by name or content',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: find <term>','err');return}
+ var q=a.join(' ').toLowerCase(),hits=[],f=FS();
+ for(var k in f){
+  if(f[k].type!=='file')continue;
+  if(k.toLowerCase().indexOf(q)>=0||String(f[k].content).toLowerCase().indexOf(q)>=0)hits.push(k);
+ }
+ print(hits.length?hits.join('\n'):'No matches for "'+q+'"',hits.length?'':'dim');
+}});
+cmd({n:'wc',a:'<file>',c:'files',d:'Count lines, words and bytes',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: wc <file>','err');return}
+ var f=FS()[join(W().cwd,a[0])];
+ if(!f||f.type!=='file'){print('No such file','err');return}
+ var body=f.content||'',l=body.split('\n').length,w=body.trim()?body.trim().split(/\s+/).length:0;
+ print(pad(String(l),6)+pad(String(w),8)+pad(bytes(body.length),10)+a[0]);
+}});
+cmd({n:'git',a:'<init|status|add|commit|log|clone>',c:'git',d:'Local git model plus real read-only clone',w:'local fs + API',run:async function(a){
+ var we=W(),g=we.git||(we.git={init:false,staged:[],commits:[]}),sub=a[0];
+ if(sub==='init'){g.init=true;save();print('Initialized empty local repository in '+cwdLabel(),'ok');return}
+ if(sub==='status'){
+  var files=Object.keys(FS()).filter(function(k){return FS()[k].type==='file'});
+  print('On branch main','ok');
+  print('repository '+(g.init?'initialized':'not initialized')+' · '+g.commits.length+' commit(s)');
+  print('');
+  print('Staged ('+g.staged.length+'):'+(g.staged.length?'':' nothing'));
+  g.staged.slice(0,12).forEach(function(f){print('   + '+f,'ok')});
+  print('');
+  print('tracked files '+files.length);
+  return;
+ }
+ if(sub==='add'){
+  if(!a[1]){print('usage: git add <path|.>','err');return}
+  var all=Object.keys(FS()).filter(function(k){return FS()[k].type==='file'});
+  if(a[1]==='.')g.staged=all.slice();
+  else{var p=join(we.cwd,a[1]);g.staged=all.filter(function(k){return k===p||k.indexOf(p+'/')===0})}
+  save();print('staged '+g.staged.length+' file(s)','ok');return;
+ }
+ if(sub==='commit'){
+  var mi=a.indexOf('-m'),msg=mi>=0?a.slice(mi+1).join(' '):'update';
+  if(!g.staged.length){print('nothing staged — run git add . first','err');return}
+  g.commits.unshift({msg:msg,date:Date.now(),n:g.staged.length});
+  g.staged=[];save();logEvent('commit: '+msg,'git');
+  print('[main '+Math.random().toString(16).slice(2,9)+'] '+msg+' · committed locally','ok');return;
+ }
+ if(sub==='log'){
+  if(!g.commits.length){print('no commits yet','dim');return}
+  g.commits.slice(0,10).forEach(function(c){
+   print('commit '+Math.random().toString(16).slice(2,9)+'  '+c.msg,'ok');
+   print('   '+new Date(c.date).toLocaleString()+' · '+c.n+' files');
+  });return;
+ }
+ if(sub==='clone'){
+  if(!a[1]){print('usage: git clone <owner/repo>','err');return}
+  await cloneRepo(a[1]);return;
+ }
+ print('git: unknown subcommand "'+(sub||'')+'"','err');
+ print('supported: init, status, add, commit, log, clone','dim');
+}});
+cmd({n:'npm',a:'install | run build',c:'build',d:'Virtual install / build trigger',w:'browser',run:async function(a){
+ if(a[0]==='install'||a[0]==='i'||(a[0]==='run'&&a[1]==='build')){await runPipeline(true);return}
+ print('npm: supported → npm install, npm run build','dim');
+}});
+cmd({n:'create-app',al:['scaffold'],a:'<name> [landing|docs|blank]',c:'build',d:'Scaffold a web app project',w:'local fs',run:function(a){
+ if(!a[0]){print('usage: create-app <name> [landing|docs|blank]','err');return}
+ var n=a[0].replace(/[^a-zA-Z0-9-_]/g,'-');
+ if(isDir(n)||FS()[n]){print('Already exists: '+n,'err');return}
+ var t=a[1]||'landing';
+ addProject(FS(),n,t==='docs'?tplDocs(n):t==='blank'?tplBlank(n):tplLanding(n));
+ W().project=n;save();renderTree();renderProj();logEvent('scaffolded '+n,'build');
+ print('Scaffolded '+n+'/ ('+t+')','ok');print('Run "build" to bundle and preview it.','dim');
+}});
+cmd({n:'projects',al:['apps'],c:'build',d:'List buildable projects',w:'local fs',run:function(){
+ var f=FS(),ids=[];
+ for(var k in f){if(k.slice(-11)==='/index.html')ids.push(k.slice(0,-11))}
+ print(ids.length?ids.map(function(i){return '  '+i+(i===W().project?'  ← active':'')}).join('\n'):'none yet — try create-app demo','dim');
+}});
+cmd({n:'build',c:'build',d:'Run install → lint → build → preview',w:'browser',run:async function(){setPanel('build');await runPipeline(false)}});
+cmd({n:'preview',c:'build',d:'Rebuild and open the preview',w:'browser',run:async function(){setPanel('build');await runPipeline(true)}});
+cmd({n:'search',al:['repos'],a:'<query>',c:'network',d:'Search real public repositories',w:'GitHub API',run:async function(a){
+ if(!a.length){print('usage: search <query>','err');return}
+ var q=a.join(' ');
+ print('GET /search/repositories?q='+q,'dim');
+ try{
+  var d=await api('/search/repositories?q='+encodeURIComponent(q)+'&per_page=8&sort=stars');
+  print(d.items.length+' results · '+S.gh.latency+'ms','ok');
+  d.items.forEach(function(r){print('  '+pad(r.full_name,34)+'★'+pad(String(r.stargazers_count),7)+(r.language||'—'))});
+  S.gh.repos=d.items.map(function(r){return {full_name:r.full_name,stars:r.stargazers_count,lang:r.language}});
+  S.gh.q=q;save();renderRepos();
+  print('"git clone owner/repo" pulls real file contents.','dim');
+ }catch(e){
+  print('Search failed: '+e.message,'err');
+  print('Rate limit or CORS. Add a token to lift the anonymous limit.','dim');
+ }
+}});
+cmd({n:'connect',c:'network',d:'Open the GitHub token dialog',w:'GitHub API',run:function(){openGh()}});
+cmd({n:'github',c:'network',d:'Connection status and measured latency',w:'GitHub API',run:function(){
+ print('token: '+(S.token?'connected'+(S.gh.user?' as @'+S.gh.user:''):'not connected'));
+ print('latency: '+(S.gh.latency!=null?S.gh.latency+'ms':'n/a'));
+ print('last search: '+(S.gh.q||'none'));
+}});
+cmd({n:'curl',a:'<url>',c:'network',d:'Attempt a fetch (subject to CORS)',w:'browser',run:async function(a){
+ if(!a[0]){print('usage: curl <url>','err');return}
+ try{
+  var t0=performance.now(),r=await fetch(a[0]),x=await r.text();
+  print('HTTP '+r.status+' · '+Math.round(performance.now()-t0)+'ms · '+bytes(x.length),'ok');
+  print(x.slice(0,500));
+ }catch(e){
+  print('Blocked: '+e.message,'err');
+  print('Most origins send no CORS headers to browsers.','dim');
+ }
+}});
+cmd({n:'history',c:'system',d:'Recent commands in this workspace',w:'browser',run:function(){
+ var h=W().history||[];
+ print(h.length?h.slice(-20).join('\n'):'(no history)','dim');
+}});
+cmd({n:'export',c:'system',d:'Download a workspace backup',w:'browser',run:function(){doExport()}});
+cmd({n:'import',c:'system',d:'Restore a workspace backup',w:'browser',run:function(){$('#impFile').click()}});
+cmd({n:'settings',c:'system',d:'Open settings',w:'browser',run:function(){applySettings();$('#setDlg').showModal()}});
+cmd({n:'reset',c:'system',d:'Wipe the local workspace',w:'browser',h:true,run:function(){Store.del(KEY);S=seed();save();location.reload()}});
+
+/* ---------- exec ---------- */
+var hi=-1;
+async function exec(raw){
+ var line=String(raw).trim();if(!line)return;
+ print('PS '+cwdLabel()+'> '+line,'cmd');
+ var h=W().history||[];
+ if(h[h.length-1]!==line)h.push(line);
+ if(h.length>200)h=h.slice(-200);
+ W().history=h;save();
+ var av=args(line),name=av.shift(),c=findCmd(name);
+ if(!c){print('command not found: '+name,'err');print('type "help" for the list','dim');return}
+ try{await c.run(av)}catch(e){print('error: '+(e&&e.message?e.message:e),'err')}
+ save();renderTree();paintPerf();
+}
+
+/* ---------- github ---------- */
+async function api(path){
+ var h={Accept:'application/vnd.github+json'};
+ if(S.token)h.Authorization='Bearer '+S.token;
+ var t0=performance.now();
+ var res=await fetch('https://api.github.com'+path,{headers:h});
+ S.gh.latency=Math.round(performance.now()-t0);
+ $('#sLat').textContent='latency '+S.gh.latency+'ms';
+ if(!res.ok){
+  var m='GitHub '+res.status;
+  if(res.status===401)m='GitHub 401 — token rejected';
+  if(res.status===403)m='GitHub 403 — rate limited';
+  if(res.status===404)m='GitHub 404 — not found or private';
+  throw new Error(m);
+ }
+ return res.json();
+}
+function b64(enc){
+ try{
+  var bin=atob(String(enc).replace(/\s/g,''));
+  var arr=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(arr);
+ }catch(e){return null}
+}
+var CLONE_MAX=60;
+async function cloneRepo(spec){
+ spec=String(spec).replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/^\/+|\/+$/g,'');
+ if(spec.split('/').length<2){print('usage: git clone owner/repo','err');return}
+ var local=spec.split('/')[1];
+ var f=FS(),n=0,skipped=0,dirs=0;
+ print('Cloning '+spec+' → '+local+'/','dim');
+ print('recursive contents API · limit '+CLONE_MAX+' files','dim');
+ f[local]={type:'dir'};
+ async function walk(path,base){
+  var items;
+  try{items=await api('/repos/'+spec+'/contents/'+(path||''))}
+  catch(e){print('  ! '+path+' — '+e.message,'err');return}
+  if(!Array.isArray(items))return;
+  for(var i=0;i<items.length;i++){
+   if(n>=CLONE_MAX){skipped+=items.length-i;break}
+   var it=items[i],dest=base+'/'+it.name;
+   if(it.type==='dir'){
+    dirs++;f[dest]={type:'dir'};
+    if(base.split('/').length<4)await walk(it.path,dest);
+    continue;
+   }
+   if(it.type!=='file')continue;
+   if(it.size>300000){print('  · skip '+dest+' ('+bytes(it.size)+')','dim');skipped++;continue}
+   try{
+    var d=await api('/repos/'+spec+'/contents/'+it.path);
+    var txt=b64(d.content);
+    f[dest]={type:'file',content:txt==null?'// binary or undecodable: '+it.path+'\n':txt};
+    n++;
+   }catch(e){
+    f[dest]={type:'file',content:'// fetch failed: '+it.path+' — '+e.message+'\n'};
+    skipped++;
+   }
+   await sleep(45);
+   if(n%10===0)print('  fetched '+n+' files…','dim');
+  }
+ }
+ await walk('',local);
+ save();renderTree();renderProj();
+ logEvent('cloned '+spec+' ('+n+' files)','git');
+ print('');
+ print('Cloned '+n+' file(s) · '+dirs+' folder(s) into '+local+'/','ok');
+ if(skipped)print(skipped+' item(s) skipped (size, limit or fetch failure)','warn');
+ print('Real file contents pulled through the GitHub contents API.','dim');
+ if(!W().project){W().project=local;save();renderProj()}
+}
+
+/* ---------- build ---------- */
+var building=false;
+function bundle(proj){
+ var f=FS(),key=proj+'/index.html';
+ if(!f[key])return {error:'no index.html in '+(proj||'root')};
+ var html=f[key].content||'',missing=[];
+ html=html.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi,function(m,href){
+  if(/^(https?:)?\/\//.test(href))return m;
+  var file=f[join(proj,href)];
+  if(file&&file.type==='file')return '<style>\n'+file.content+'\n</style>';
+  missing.push(href);return m;
+ });
+ html=html.replace(/<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,function(m,src){
+  if(/^(https?:)?\/\//.test(src))return m;
+  var file=f[join(proj,src)];
+  if(file&&file.type==='file')return '<script>\n'+file.content+'\n<\/script>';
+  missing.push(src);return m;
+ });
+ return {html:html,missing:missing};
+}
+function blog(msg,color){
+ var b=$('#blog');
+ if(b.dataset.clean!=='1'){b.innerHTML='';b.dataset.clean='1'}
+ var d=document.createElement('div');
+ d.textContent=msg;
+ if(color)d.style.color='var(--'+color+')';
+ b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+function stage(s,cls,label){
+ var el=document.querySelector('.ps[data-s="'+s+'"]');
+ if(!el)return;
+ el.classList.remove('done','run','err');
+ if(cls)el.classList.add(cls);
+ el.querySelector('.st').textContent=label;
+}
+function projList(){
+ var f=FS(),ids=[];
+ for(var k in f){if(k.slice(-11)==='/index.html')ids.push(k.slice(0,-11))}
+ return ids;
+}
+function runPipeline(fromTerm){
+ return (async function(){
+  if(building){if(fromTerm)print('pipeline already running','warn');return}
+  var proj=W().project;
+  if(!proj||!FS()[proj+'/index.html']){
+   proj=projList()[0]||null;
+   if(!proj){
+    if(fromTerm)print('no buildable project — run create-app demo landing','err');
+    else toast('No buildable project','e');
+    return;
+   }
+   W().project=proj;save();renderProj();
+  }
+  building=true;
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  ['install','lint','build','preview'].forEach(function(s){stage(s,'','READY')});
+  logEvent('build '+proj,'build');
+
+  stage('install','run','RUNNING');blog('▸ install  resolving virtual package graph…');
+  await sleep(300);
+  var n=Object.keys(FS()).filter(function(k){return k.indexOf(proj+'/')===0&&FS()[k].type==='file'}).length;
+  stage('install','done','OK');blog('  install  '+n+' local files · no network fetch');
+
+  stage('lint','run','RUNNING');blog('▸ lint     ' +proj+'/');
+  await sleep(240);
+  var b=bundle(proj);
+  if(b.error){stage('lint','err','FAIL');blog('  lint     '+b.error,'r');building=false;if(fromTerm)print(b.error,'err');return}
+  stage('lint','done','OK');
+  blog('  lint     '+(b.missing.length?'missing '+b.missing.join(', '):'clean — no broken local refs'),b.missing.length?'a':'g');
+
+  stage('build','run','RUNNING');blog('▸ build    inlining assets');
+  await sleep(280);
+  var size=new Blob([b.html]).size;
+  stage('build','done','OK');
+  blog('  build    bundle '+bytes(size)+' · '+(b.html.match(/<script/gi)||[]).length+' script block(s)');
+
+  stage('preview','run','RUNNING');blog('▸ preview  mounting sandboxed frame');
+  await sleep(220);
+  $('#pv').srcdoc=b.html;
+  $('#pvUrl').textContent='local://'+proj+'/index.html';
+  stage('preview','done','LIVE');
+  blog('  preview  local://'+proj+'/index.html — not published','g');
+
+  W().builds=W().builds||{};
+  W().builds[proj]={when:Date.now(),ok:!b.missing.length,size:size,issues:b.missing.length,html:b.html};
+  save();building=false;
+
+  if(fromTerm){
+   print('Install [ok]  Lint [ok]  Build [ok]  Preview [ok]','ok');
+   print('Preview local://'+proj+'/index.html ('+bytes(size)+') — not published','ok');
+  }else toast('Build complete · '+proj);
+  renderProj();paintPerf();
+ })();
+}
+function setProj(p){
+ if(!p)return;
+ W().project=p;save();renderProj();
+ ['install','lint','build','preview'].forEach(function(s){stage(s,'','READY')});
+ var rec=(W().builds||{})[p];
+ if(rec){
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  blog('restored build · '+(rec.ok?'clean':'warnings')+' · '+bytes(rec.size),rec.ok?'g':'a');
+  blog('  '+new Date(rec.when).toLocaleString());
+  if(rec.html){try{$('#pv').srcdoc=rec.html;$('#pvUrl').textContent='local://'+p+'/index.html'}catch(e){}}
+  ['install','lint','build','preview'].forEach(function(s){stage(s,'done',s==='preview'?'LIVE':'OK')});
+ }else{
+  $('#blog').innerHTML='';$('#blog').dataset.clean='1';
+  blog('selected '+p+' — run the pipeline');
+ }
+}
+
+/* ---------- real perf meter ---------- */
+var perf={fps:0,lag:0,lt:0,worst:0,mem:null};
+(function loop(){
+ var last=performance.now(),frames=0,t0=last,maxLag=0;
+ function frame(t){
+  frames++;
+  var lag=t-last-16.7;
+  if(lag>maxLag)maxLag=lag;
+  last=t;
+  if(t-t0>=1000){
+   perf.fps=Math.round(frames*1000/(t-t0));
+   perf.lag=Math.round(maxLag*10)/10;
+   frames=0;maxLag=0;t0=t;
+   paintPerf();
+  }
+  requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+ try{
+  var po=new PerformanceObserver(function(l){
+   var es=l.getEntries();
+   for(var i=0;i<es.length;i++){
+    perf.lt++;
+    var d=Math.round(es[i].duration);
+    if(d>perf.worst)perf.worst=d;
+   }
+  });
+  po.observe({entryTypes:['longtask']});
+ }catch(e){}
+})();
+function paintPerf(){
+ var fp=$('#mFps'),lg=$('#mLag'),lt=$('#mLt'),mm=$('#mMem');
+ if(fp)fp.textContent=perf.fps||'—';
+ if($('#mFpsB'))$('#mFpsB').style.width=Math.min(100,Math.round((perf.fps/60)*100))+'%';
+ if(lg)lg.textContent=(perf.lag?perf.lag.toFixed(1):'0')+' ms';
+ if($('#mLagB'))$('#mLagB').style.width=Math.min(100,Math.round((perf.lag/50)*100))+'%';
+ if(lt)lt.textContent=perf.lt;
+ if($('#mLtD'))$('#mLtD').textContent=perf.worst?('worst '+perf.worst+' ms'):'no >50ms blocks';
+ if($('#mLtB'))$('#mLtB').style.width=Math.min(100,perf.lt*10)+'%';
+ var pm=performance.memory;
+ if(pm&&pm.usedJSHeapSize){
+  perf.mem=pm.usedJSHeapSize/1048576;
+  var lim=pm.jsHeapSizeLimit/1048576;
+  if(mm)mm.textContent=perf.mem.toFixed(1)+' MB';
+  if($('#mMemD'))$('#mMemD').textContent='of '+lim.toFixed(0)+' MB ceiling';
+  if($('#mMemB'))$('#mMemB').style.width=Math.max(2,Math.min(100,(perf.mem/lim)*100))+'%';
+ }else{
+  if(mm)mm.textContent='n/a';
+  if($('#mMemD'))$('#mMemD').textContent='heap API not exposed';
+  if($('#mMemB'))$('#mMemB').style.width='2%';
+ }
+ (async function(){
+  var used=0;
+  try{
+   if(navigator.storage&&navigator.storage.estimate){
+    var e=await navigator.storage.estimate();used=e.usage||0;
+   }
+  }catch(e){}
+  if(!used){try{used=new Blob([JSON.stringify(S)]).size}catch(e){used=JSON.stringify(S).length}}
+  $('#sSt').textContent=bytes(used);
+  $('#sPersist').textContent=Store.ok?'persisted':'memory only';
+ })();
+}
+
+/* ---------- render ---------- */
+var panel='files';
+function setPanel(p){
+ panel=p;
+ $$('.mob [data-p]').forEach(function(b){b.classList.toggle('on',b.dataset.p===p)});
+ [['files','#pFiles'],['term','#pTerm'],['build','#pBuild']].forEach(function(x){
+  var el=$(x[1]);if(el)el.classList.toggle('on',x[0]===p);
+ });
+ if(p==='term')setTimeout(function(){tin.focus()},40);
+}
+function renderWs(){
+ var el=$('#wsTabs'),keys=Object.keys(S.workspaces);
+ el.innerHTML='';
+ keys.forEach(function(k){
+  var w=S.workspaces[k],b=document.createElement('div');
+  b.className='wt'+(k===S.active?' on':'');
+  b.innerHTML='<b>'+esc(w.name)+'</b>'+(keys.length>1?'<span class="x" data-k="'+esc(k)+'" title="Close">×</span>':'');
+  b.onclick=function(e){
+   if(e.target.dataset.k){
+    if(!confirm('Close workspace "'+w.name+'"? Its files are deleted locally.'))return;
+    delete S.workspaces[k];
+    if(S.active===k)S.active=Object.keys(S.workspaces)[0];
+    save();renderAll();toast('Closed '+w.name);return;
+   }
+   S.active=k;save();renderAll();toast('Workspace: '+w.name);
+  };
+  el.appendChild(b);
+ });
+ var add=document.createElement('div');
+ add.className='wt';add.style.color='var(--f)';add.textContent='＋';
+ add.title='New workspace';
+ add.onclick=function(){openCreate('workspace')};
+ el.appendChild(add);
+}
+function renderTree(){
+ var el=$('#tree'),items=listDir(W().cwd);
+ syncPrompt();
+ if(!items.length){el.innerHTML='<div class="empty">This folder is empty.<br>Create a file to start.</div>';return}
+ el.innerHTML='';
+ if(W().cwd){
+  var up=document.createElement('button');
+  up.className='tr dir';up.innerHTML='<span>▴</span><span>..</span>';
+  up.onclick=function(){W().cwd=join(W().cwd,'..');save();renderTree()};
+  el.appendChild(up);
+ }
+ items.forEach(function(it){
+  var path=W().cwd?W().cwd+'/'+it.name:it.name;
+  var b=document.createElement('button');
+  b.className='tr'+(it.dir?' dir':'');
+  b.innerHTML='<span>'+(it.dir?'▸':'·')+'</span><span>'+esc(it.name)+(it.dir?'/':'')+'</span><span class="mt">'+(it.dir?'dir':bytes((FS()[path].content||'').length))+'</span>';
+  b.onclick=function(){
+   if(it.dir){W().cwd=path;save();renderTree();return}
+   openEditor(path);
+  };
+  el.appendChild(b);
+ });
+}
+function renderProj(){
+ var sel=$('#projSel'),ids=projList();
+ sel.innerHTML=ids.length?'':'<option value="">no projects</option>';
+ ids.forEach(function(id){
+  var o=document.createElement('option');
+  o.value=id;o.textContent=id;
+  if(id===W().project)o.selected=true;
+  sel.appendChild(o);
+ });
+ $('#sCmd').textContent=CMDS.filter(function(c){return !c.h}).length+' commands';
+}
+function renderRepos(){
+ var el=$('#rlist');
+ if(!S.gh.repos.length){el.innerHTML='<p class="empty">Search to browse real public repositories.</p>';return}
+ el.innerHTML='';
+ S.gh.repos.forEach(function(r){
+  var row=document.createElement('div');row.className='rr';
+  var d=document.createElement('div');
+  d.innerHTML='<b>'+esc(r.full_name)+'</b><small>★ '+r.stars+' · '+esc(r.lang||'—')+'</small>';
+  var b=document.createElement('button');b.textContent='clone';
+  b.onclick=function(){setPanel('term');exec('git clone '+r.full_name)};
+  row.appendChild(d);row.appendChild(b);el.appendChild(row);
+ });
+}
+function renderGh(){
+ var lbl=S.gh.user?'@'+S.gh.user:(S.token?'connected':'● GitHub');
+ $('#ghLbl').textContent=lbl;
+ $('#sGit').textContent=S.token?('github '+(S.gh.user?'@'+S.gh.user:'connected')):'github disconnected';
+ $('#disBtn').style.display=S.token?'block':'none';
+}
+var catQ='';
+function renderCommandsQuick(){
+ var qs=['help','ls -la','git status','create-app demo landing','build','git clone sindresorhus/awesome','perf','search react dashboard'];
+ $('#quick').innerHTML=qs.map(function(c){return '<button class="qc" data-c="'+esc(c)+'">'+esc(c)+'</button>'}).join('');
+}
+$('#quick').addEventListener('click',function(e){
+ var b=e.target.closest('[data-c]');if(!b)return;
+ setPanel('term');exec(b.dataset.c);
+});
+
+/* ---------- palette (fuzzy) ---------- */
+var palIdx=0,palItems=[];
+function fuzzy(str,q){
+ str=String(str).toLowerCase();q=q.toLowerCase();
+ if(!q)return 1;
+ var i=0,s=0;
+ for(var j=0;j<str.length&&i<q.length;j++){if(str.charAt(j)===q.charAt(i)){s+=2;i++}}
+ if(i<q.length)return -1;
+ return s-Math.floor(str.length/40);
+}
+function openPalette(){
+ $('#palIn').value='';buildPalette('');$('#palDlg').showModal();
+ setTimeout(function(){$('#palIn').focus()},50);
+}
+function buildPalette(q){
+ var items=[];
+ CMDS.forEach(function(c){
+  if(c.h)return;
+  items.push({k:c.n+(c.a?' '+c.a:''),d:c.d,t:'cmd',
+   run:function(){closeDlg();setPanel('term');tin.value=c.n+' ';tin.focus()}});
+ });
+ var f=FS();
+ Object.keys(f).forEach(function(p){
+  if(f[p].type!=='file')return;
+  items.push({k:p,d:bytes((f[p].content||'').length)+' · local file',t:'file',
+   run:function(){closeDlg();openEditor(p)}});
+ });
+ items=items.concat([
+  {k:'run build pipeline',d:'install → lint → build → preview',t:'action',run:function(){closeDlg();setPanel('build');runPipeline(false)}},
+  {k:'new workspace',d:'Create an isolated workspace',t:'action',run:function(){closeDlg();openCreate('workspace')}},
+  {k:'new project',d:'Scaffold a web app',t:'action',run:function(){closeDlg();openCreate('app')}},
+  {k:'new file',d:'Create a file here',t:'action',run:function(){closeDlg();openCreate('file')}},
+  {k:'export workspace',d:'Download JSON backup',t:'action',run:function(){closeDlg();doExport()}},
+  {k:'import workspace',d:'Restore a backup',t:'action',run:function(){closeDlg();$('#impFile').click()}},
+  {k:'settings',d:'Theme, font size, glow',t:'action',run:function(){closeDlg();applySettings();$('#setDlg').showModal()}},
+  {k:'connect github',d:'Add a personal access token',t:'action',run:function(){closeDlg();openGh()}}
+ ]);
+ if(q){
+  var scored=[];
+  items.forEach(function(it){
+   var s=Math.max(fuzzy(it.k,q),fuzzy(it.d,q)*0.55);
+   if(s>0)scored.push({it:it,s:s});
+  });
+  scored.sort(function(a,b){return b.s-a.s});
+  items=scored.map(function(x){return x.it});
+ }
+ palItems=items.slice(0,40);palIdx=0;
+ $('#pres').innerHTML=palItems.map(function(p,i){
+  return '<button class="pr'+(i===0?' sel':'')+'" data-i="'+i+'"><code>'+esc(p.k)+'</code><em>'+esc(p.d)+'</em><i>'+p.t.toUpperCase()+'</i></button>';
+ }).join('')||'<p class="empty">No matches.</p>';
+}
+function closeDlg(){['#palDlg','#ghDlg','#crDlg','#edDlg','#setDlg'].forEach(function(s){var d=$(s);if(d&&d.open)d.close()})}
+
+/* ---------- misc ui ---------- */
+function toast(msg,type){
+ var d=document.createElement('div');
+ d.className='toast'+(type==='e'?' e':'');
+ d.textContent=msg;
+ $('#toasts').appendChild(d);
+ setTimeout(function(){d.remove()},3000);
+}
+function applySettings(){
+ var st=S.settings;
+ document.documentElement.setAttribute('data-theme',st.theme);
+ $('#out').style.fontSize=st.font+'px';
+ $('#tin').style.fontSize=st.font+'px';
+ document.body.classList.toggle('glow',!!st.glow);
+ $('#themeSel').value=st.theme;$('#fontSel').value=String(st.font);$('#glowT').checked=!!st.glow;
+}
+function openEditor(p){
+ var f=FS()[p];
+ $('#edPath').value=p;
+ $('#edBody').value=f?f.content:'';
+ $('#edTitle').textContent=p.split('/').pop();
+ $('#edDlg').showModal();
+ setTimeout(function(){$('#edBody').focus()},50);
+}
+function openGh(){$('#ghErr').textContent='';$('#ghDlg').showModal();setTimeout(function(){$('#tok').focus()},50)}
+function doExport(){
+ var c=JSON.parse(JSON.stringify(S));
+ c.token='';
+ var blob=new Blob([JSON.stringify(c,null,2)],{type:'application/json'});
+ var a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='sovereign-v4-'+new Date().toISOString().slice(0,10)+'.json';
+ a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+ logEvent('exported workspace','system');
+ toast('Exported (token excluded)');
+}
+var crMode='file';
+function openCreate(m){
+ crMode=m;
+ $('#crTitle').textContent={file:'New file',folder:'New folder',workspace:'New workspace',app:'Create app'}[m];
+ $('#crErr').textContent='';
+ if(m==='app'){
+  $('#crFields').innerHTML='<label class="lbl" for="crName">PROJECT NAME</label><input id="crName" class="in" placeholder="my-site" spellcheck="false">'+
+   '<label class="lbl" for="crTpl">TEMPLATE</label><select id="crTpl" class="in"><option value="landing">Landing page</option><option value="docs">Docs site</option><option value="blank">Blank</option></select>';
+ }else if(m==='workspace'){
+  $('#crFields').innerHTML='<label class="lbl" for="crName">WORKSPACE NAME</label><input id="crName" class="in" placeholder="side-project" spellcheck="false">';
+ }else{
+  $('#crFields').innerHTML='<label class="lbl" for="crName">PATH (relative to '+esc(cwdLabel())+')</label><input id="crName" class="in" placeholder="'+(m==='file'?'notes.md':'src')+'" spellcheck="false">';
+ }
+ $('#crDlg').showModal();
+ setTimeout(function(){var e=$('#crName');if(e)e.focus()},50);
+}
+function confirmCreate(){
+ var nm=($('#crName')?$('#crName').value:'').trim();
+ if(!nm){$('#crErr').textContent='Enter a name.';return}
+ if(crMode==='workspace'){
+  var id=nm.toLowerCase().replace(/[^a-z0-9-_]/g,'-');
+  if(S.workspaces[id]){$('#crErr').textContent='Workspace already exists.';return}
+  S.workspaces[id]={name:nm,files:{'README.md':{type:'file',content:'# '+nm+'\n'}},cwd:'',project:null,git:{init:false,staged:[],commits:[]},history:[],builds:{},created:Date.now()};
+  S.active=id;save();renderAll();$('#crDlg').close();toast('Workspace created');
+  return;
+ }
+ if(crMode==='app'){
+  var pn=nm.replace(/[^a-zA-Z0-9-_]/g,'-');
+  if(isDir(pn)||FS()[pn]){$('#crErr').textContent='That project already exists.';return}
+  var t=$('#crTpl').value;
+  addProject(FS(),pn,t==='docs'?tplDocs(pn):t==='blank'?tplBlank(pn):tplLanding(pn));
+  W().project=pn;save();renderTree();renderProj();
+  logEvent('scaffolded '+pn,'build');
+  $('#crDlg').close();toast('Created '+pn+'/');setProj(pn);setPanel('build');
+  return;
+ }
+ var path=join(W().cwd,nm);
+ if(crMode==='folder'){
+  FS()[path]={type:'dir'};
+ }else{
+  if(FS()[path]){$('#crErr').textContent='That file already exists.';return}
+  var e=writeFile(path,'');
+  if(e){$('#crErr').textContent=e;return}
+ }
+ save();renderTree();$('#crDlg').close();toast('Created '+path);
+}
+
+/* ---------- wiring ---------- */
+$$('.mob [data-p]').forEach(function(b){b.onclick=function(){setPanel(b.dataset.p)}});
+$('#palB').onclick=openPalette;
+$('#ghB').onclick=openGh;
+$('#setB').onclick=function(){applySettings();$('#setDlg').showModal()};
+$('#newFile').onclick=function(){openCreate('file')};
+$('#newDir').onclick=function(){openCreate('folder')};
+$('#newWs').onclick=function(){openCreate('workspace')};
+$('#newApp').onclick=function(){openCreate('app')};
+$('#clr').onclick=function(){out.innerHTML=''};
+$('#buildBtn').onclick=function(){runPipeline(false)};
+$('#projSel').onchange=function(){setProj(this.value)};
+$('#crOk').onclick=confirmCreate;
+$('#edSave').onclick=function(){
+ var p=$('#edPath').value.trim().replace(/^\/+/,'');
+ if(!p){toast('Path required','e');return}
+ var e=writeFile(p,$('#edBody').value);
+ if(e){toast(e,'e');return}
+ save();renderTree();renderProj();$('#edDlg').close();
+ logEvent('edited '+p,'edit');toast('Saved '+p);
+};
+$('#tform').onsubmit=function(e){e.preventDefault();var v=tin.value;tin.value='';hi=-1;exec(v)};
+tin.addEventListener('keydown',function(e){
+ var h=W().history||[];
+ if(e.key==='ArrowUp'){
+  e.preventDefault();if(!h.length)return;
+  hi=hi<0?h.length-1:Math.max(0,hi-1);
+  tin.value=h[hi];return;
+ }
+ if(e.key==='ArrowDown'){
+  e.preventDefault();if(hi<0)return;
+  hi++;
+  if(hi>=h.length){hi=-1;tin.value=''}else tin.value=h[hi];
+  return;
+ }
+ if(e.key==='Tab'){
+  e.preventDefault();
+  var v=tin.value,parts=v.split(' ');
+  if(parts.length<=1){
+   var m=CMDS.filter(function(c){return c.n.indexOf(v)===0}).map(function(c){return c.n});
+   if(m.length===1)tin.value=m[0]+' ';
+   else if(m.length>1)print(m.join('  '),'dim');
+  }else{
+   var items=listDir(W().cwd).map(function(i){return i.name+(i.dir?'/':'')});
+   var lastPart=parts[parts.length-1];
+   var mt=items.filter(function(i){return i.indexOf(lastPart)===0});
+   if(mt.length===1){parts[parts.length-1]=mt[0].replace(/\/$/,'');tin.value=parts.join(' ')}
+   else if(mt.length>1)print(mt.join('  '),'dim');
+  }
+ }
+});
+document.addEventListener('keydown',function(e){
+ var k=(e.key||'').toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();openPalette();return}
+ if((e.ctrlKey||e.metaKey)&&k==='l'){e.preventDefault();out.innerHTML='';return}
+ if(e.key==='Escape')closeDlg();
+});
+$('#palIn').addEventListener('input',function(){buildPalette(this.value)});
+$('#palIn').addEventListener('keydown',function(e){
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  e.preventDefault();
+  palIdx=Math.max(0,Math.min(palItems.length-1,palIdx+(e.key==='ArrowDown'?1:-1)));
+  $$('.pr').forEach(function(b,i){b.classList.toggle('sel',i===palIdx)});
+  var s=$$('.pr')[palIdx];if(s)s.scrollIntoView({block:'nearest'});
+ }else if(e.key==='Enter'){
+  e.preventDefault();
+  var it=palItems[palIdx];if(it)it.run();
+ }
+});
+$('#pres').onclick=function(e){
+ var b=e.target.closest('[data-i]');if(!b)return;
+ var it=palItems[parseInt(b.dataset.i,10)];if(it)it.run();
+};
+$('#valBtn').onclick=async function(){
+ var t=$('#tok').value.trim();
+ if(!t){$('#ghErr').textContent='Paste a token first.';return}
+ $('#ghErr').textContent='Validating…';
+ S.token=t;
+ try{
+  var u=await api('/user');
+  S.gh.user=u.login;save();$('#ghErr').textContent='';$('#ghDlg').close();renderGh();
+  toast('Connected as @'+u.login);
+  logEvent('github connected as @'+u.login,'git');
+ }catch(e){
+  S.token='';save();
+  $('#ghErr').textContent=e.message+' — check token scopes.';
+ }
+};
+$('#disBtn').onclick=function(){
+ S.token='';S.gh.user=null;save();$('#ghDlg').close();renderGh();
+ toast('GitHub disconnected');
+};
+var repoT=null;
+$('#repoQ').addEventListener('input',function(){
+ var v=this.value.trim();clearTimeout(repoT);
+ if(v.length<2)return;
+ repoT=setTimeout(function(){doSearch(v)},500);
+});
+async function doSearch(q){
+ var el=$('#rlist');
+ el.innerHTML='<p class="empty">Querying api.github.com…</p>';
+ try{
+  var d=await api('/search/repositories?q='+encodeURIComponent(q)+'&per_page=8&sort=stars');
+  S.gh.repos=d.items.map(function(r){return {full_name:r.full_name,stars:r.stargazers_count,lang:r.language}});
+  S.gh.q=q;save();renderRepos();paintPerf();
+ }catch(e){
+  el.innerHTML='<p class="empty">Search failed: '+esc(e.message)+'<br>Rate limit or CORS.</p>';
+ }
+}
+$('#reload').onclick=function(){
+ if(S.gh.q)doSearch(S.gh.q);else toast('Type a search query first');
+};
+$('#themeSel').onchange=function(){S.settings.theme=this.value;save();applySettings()};
+$('#fontSel').onchange=function(){S.settings.font=parseInt(this.value,10)||11;save();applySettings()};
+$('#glowT').onchange=function(){S.settings.glow=this.checked;save();applySettings()};
+$('#expB').onclick=doExport;
+$('#impB').onclick=function(){$('#impFile').click()};
+$('#impFile').onchange=function(e){
+ var f=e.target.files[0];if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+  try{
+   var d=JSON.parse(r.result);
+   if(!d||!d.workspaces||!d.active)throw new Error('not a Sovereign backup');
+   d.token='';
+   if(!d.gh)d.gh={repos:[],latency:null,user:null,q:''};
+   S=d;save();applySettings();renderAll();renderGh();toast('Workspace imported');
+  }catch(err){toast('Import failed: '+err.message,'e')}
+ };
+ r.readAsText(f);
+ e.target.value='';
+};
+['#palDlg','#ghDlg','#crDlg','#edDlg','#setDlg'].forEach(function(s){
+ var d=$(s);
+ if(d)d.addEventListener('click',function(e){if(e.target===d)d.close()});
+});
+
+/* ---------- boot ---------- */
+function renderAll(){renderWs();renderTree();renderProj();renderRepos();renderGh();syncPrompt();setProj(W().project)}
+applySettings();renderAll();renderCommandsQuick();
+print('Sovereign Shell 2.0 — local-first browser terminal','ok');
+print('state v4 · real GitHub API · measured perf counters · in-page previews','dim');
+print('Type help, or Ctrl+K for the palette. No host shell access.','dim');
+print('','dim');
+logEvent('session started','system');
+save();
+paintPerf();
+if(!S.gh.latency){
+ (async function(){
+  try{
+   var t0=performance.now();
+   await fetch('https://api.github.com/rate_limit',{headers:{Accept:'application/vnd.github+json'}});
+   S.gh.latency=Math.round(performance.now()-t0);
+   $('#sLat').textContent='latency '+S.gh.latency+'ms';
+   save();
+  }catch(e){
+   $('#sLat').textContent='latency n/a (blocked)';
+  }
+ })();
+}
+window.addEventListener('resize',function(){setPanel(panel)});
+})();
+</script>
+</body></html>

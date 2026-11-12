@@ -1,0 +1,207 @@
+package com.sovereign.workspace
+
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.util.concurrent.TimeUnit
+
+/**
+ * SOVEREIGN — the sysfs/procfs writer.
+ * ---------------------------------------------------------------------------
+ * js/hardware.js decides WHAT may be addressed; this class decides whether the
+ * write is actually attempted, and it re-validates everything because a web
+ * layer is not a trust boundary.
+ *
+ * The rules, in order:
+ *
+ *   1. The path must start with /sys/, /proc/ or /dev/.
+ *   2. The path must match [A-Za-z0-9_./-]+  — no spaces, no shell syntax.
+ *   3. No `..` anywhere.
+ *   4. The value must match [A-Za-z0-9_.:+- ]{1,64} — a literal, never a command.
+ *   5. The command handed to `su -c` is rebuilt from those validated pieces and
+ *      single-quoted, so there is no interpolation surface at all.
+ *
+ * Write order: try direct (some nodes are group-writable), then `su -c`. Both
+ * failures are reported with the errno text, because "EACCES" is the answer the
+ * operator actually needs when a node is locked by SELinux.
+ */
+class HardwareBridge(private val emit: (JSONObject) -> Unit) {
+
+    companion object {
+        private const val TAG = "SovereignHw"
+        private const val MAX_READ_BYTES = 4096
+        private const val SU_TIMEOUT_MS = 2500L
+
+        val SURFACE_ROOTS = listOf("/sys/", "/proc/", "/dev/")
+
+        private val SAFE_PATH = Regex("^[A-Za-z0-9_./-]+$")
+        private val SAFE_VALUE = Regex("^[A-Za-z0-9_.:+\\- ]{1,64}$")
+    }
+
+    /* ── guard ───────────────────────────────────────────────────────────── */
+
+    /** @return null when the path is addressable, otherwise the refusal reason. */
+    fun guardPath(rawPath: String): String? {
+        val path = rawPath.trim()
+        if (path.isEmpty()) return "empty path"
+        if (path.contains("..")) return "path traversal is refused"
+        if (!path.startsWith("/")) return "paths must be absolute"
+        if (!SAFE_PATH.matches(path)) return "path contains characters outside [A-Za-z0-9_./-]"
+        if (SURFACE_ROOTS.none { path.startsWith(it) }) {
+            return "outside the addressable surfaces (${SURFACE_ROOTS.joinToString(" ")})"
+        }
+        return null
+    }
+
+    /** @return null when the value is a safe literal, otherwise the refusal. */
+    fun guardValue(rawValue: String): String? {
+        val value = rawValue.trim()
+        if (value.isEmpty()) return "a value is required"
+        if (!SAFE_VALUE.matches(value)) return "value must be a literal (letters, digits, _.:+- and spaces only)"
+        return null
+    }
+
+    /* ── read ────────────────────────────────────────────────────────────── */
+
+    /**
+     * Read a node off the UI thread and answer with `hw.value`.
+     * @param path absolute node path, already validated by the caller
+     */
+    fun read(path: String, node: String) {
+        Thread {
+            val refusal = guardPath(path)
+            if (refusal != null) {
+                emit(error("hw.result", path, refusal))
+                return@Thread
+            }
+
+            val result = try {
+                val file = File(path)
+                if (!file.exists()) {
+                    return@Thread emit(error("hw.result", path, "ENOENT — no such node on this device"))
+                }
+                if (!file.canRead()) {
+                    return@Thread emit(error("hw.result", path, "EACCES — node is not readable by this uid"))
+                }
+                val buffer = ByteArray(MAX_READ_BYTES)
+                val read = FileInputStream(file).use { it.read(buffer) }
+                if (read <= 0) "" else String(buffer, 0, read, Charsets.UTF_8).trim()
+            } catch (err: Exception) {
+                Log.w(TAG, "read failed for $path", err)
+                return@Thread emit(error("hw.result", path, "${err.javaClass.simpleName}: ${err.message}"))
+            }
+
+            emit(JSONObject().apply {
+                put("command", "hw.value")
+                put("payload", JSONObject().apply {
+                    put("path", path)
+                    put("node", node)
+                    put("value", result)
+                    put("mode", "r")
+                })
+            })
+        }.apply { isDaemon = true }.start()
+    }
+
+    /* ── write ───────────────────────────────────────────────────────────── */
+
+    /**
+     * Write a node: direct first, then through `su -c`.
+     * @param path absolute node path
+     * @param value literal value, validated by js/hardware.js and again here
+     */
+    fun write(path: String, value: String) {
+        Thread {
+            val pathRefusal = guardPath(path)
+            if (pathRefusal != null) {
+                emit(error("hw.result", path, pathRefusal))
+                return@Thread
+            }
+            val valueRefusal = guardValue(value)
+            if (valueRefusal != null) {
+                emit(error("hw.result", path, valueRefusal))
+                return@Thread
+            }
+
+            // 1. direct write — succeeds on nodes whose SELinux label allows the
+            //    app domain (some LEDs and cpufreq ceilings do).
+            val direct = tryDirectWrite(path, value)
+            if (direct == null) {
+                emit(ok(path, value, "direct"))
+                return@Thread
+            }
+
+            // 2. escalated write — the realistic path for panel and LED nodes.
+            val escalated = tryRootWrite(path, value)
+            if (escalated == null) {
+                emit(ok(path, value, "su"))
+                return@Thread
+            }
+
+            emit(error("hw.result", path, "direct: $direct · su: $escalated"))
+        }.apply { isDaemon = true }.start()
+    }
+
+    /** @return null on success, otherwise the error text. */
+    private fun tryDirectWrite(path: String, value: String): String? {
+        return try {
+            val file = File(path)
+            if (!file.exists()) return "ENOENT"
+            file.writeText(value)
+            null
+        } catch (err: Exception) {
+            "${err.javaClass.simpleName}: ${err.message ?: "denied"}"
+        }
+    }
+
+    /** @return null on success, otherwise the error text. */
+    private fun tryRootWrite(path: String, value: String): String? {
+        // Both operands are already constrained by SAFE_PATH / SAFE_VALUE, and
+        // the quotes are literal here — nothing from the web layer is
+        // concatenated unescaped.
+        val command = "echo '" + value + "' > '" + path + "'"
+        return try {
+            val proc = ProcessBuilder("su", "-c", command)
+                .redirectErrorStream(true)
+                .start()
+            val output = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+
+            if (!proc.waitFor(SU_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                proc.destroy()
+                return "su timed out"
+            }
+            if (proc.exitValue() != 0) {
+                return "exit ${proc.exitValue()}: ${output.ifEmpty { "no output" }}"
+            }
+            null
+        } catch (err: Exception) {
+            "${err.javaClass.simpleName}: ${err.message ?: "no su"}"
+        }
+    }
+
+    /* ── envelopes ───────────────────────────────────────────────────────── */
+
+    private fun ok(path: String, value: String, route: String) {
+        emit(JSONObject().apply {
+            put("command", "hw.result")
+            put("payload", JSONObject().apply {
+                put("ok", true)
+                put("path", path)
+                put("value", value)
+                put("route", route)
+            })
+        })
+    }
+
+    private fun error(command: String, path: String, message: String) {
+        emit(JSONObject().apply {
+            put("command", command)
+            put("payload", JSONObject().apply {
+                put("ok", false)
+                put("path", path)
+                put("error", message)
+            })
+        })
+    }
+}

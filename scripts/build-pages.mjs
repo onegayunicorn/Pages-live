@@ -7,6 +7,7 @@ const OUT = path.join(ROOT, 'dist');
 const REQUIRED_FILES = ['index.html', 'claim.json', 'verify.html'];
 const PORTAL_FILES = ['portal/favicon.svg', 'portal/site.webmanifest'];
 const OPTIONAL_FILES = ['bridge.jpg', 'bridge.png'];
+const SOVEREIGN_SITE = 'sovereign-site';
 
 async function exists(file) {
   try {
@@ -37,7 +38,10 @@ if (!(await exists('cops/index.html'))) throw new Error('Required COPS microsite
 if (!(await exists('cops/SHA256SUMS'))) throw new Error('Required COPS installer checksum manifest is missing: cops/SHA256SUMS');
 await cp(path.join(ROOT, 'cops'), path.join(OUT, 'cops'), { recursive: true });
 
+if (!(await exists(`${SOVEREIGN_SITE}/index.html`))) throw new Error(`Required Sovereign site is missing: ${SOVEREIGN_SITE}/index.html`);
+await cp(path.join(ROOT, SOVEREIGN_SITE), path.join(OUT, 'sovereign-terminals'), { recursive: true });
+
 await writeFile(path.join(OUT, '.nojekyll'), '');
 console.log(`Pages artifact built at ${OUT}`);
-console.log(`Included root portal, claim/verifier, ${PORTAL_FILES.length} portal assets, COPS microsite${bridgeCount ? `, ${bridgeCount} bridge image(s)` : ''}.`);
+console.log(`Included root portal, claim/verifier, ${PORTAL_FILES.length} portal assets, COPS microsite, and Sovereign Terminals at /sovereign-terminals/${bridgeCount ? `, ${bridgeCount} bridge image(s)` : ''}.`);
 if (!bridgeCount) console.warn('No bridge.jpg/bridge.png found; the current claim cannot verify an image until one is published.');

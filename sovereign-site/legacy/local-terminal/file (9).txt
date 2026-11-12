@@ -1,0 +1,287 @@
+# Sovereign — Android Studio container
+
+The native half is a **WebView container only**. Every line of product logic
+lives in the web export at the repository root.
+
+---
+
+## 1. Project setup
+
+Android Studio → *New Project* → **Empty Views Activity**, Kotlin.
+
+| field | value |
+| --- | --- |
+| Name | Sovereign |
+| Package name | `com.sovereign.workspace` |
+| Language | Kotlin |
+| Minimum SDK | 24 |
+| Build config | Kotlin DSL |
+
+> The `package` attribute must **not** appear in `AndroidManifest.xml` on AGP 8.
+> It lives in `app/build.gradle.kts` as `namespace`. See §5.
+
+---
+
+## 2. File placement
+
+```
+AndroidStudioProjectRoot/
+└── app/
+    ├── build.gradle.kts                      ← §5
+    └── src/main/
+        ├── AndroidManifest.xml               ← android/AndroidManifest.xml
+        ├── java/com/sovereign/workspace/
+        │   ├── MainActivity.kt               ← android/MainActivity.kt
+        │   ├── PtyShell.kt                   ← android/PtyShell.kt
+        │   └── HardwareBridge.kt             ← android/HardwareBridge.kt
+        ├── cpp/                              ← optional, §7
+        │   ├── CMakeLists.txt                ← android/native/CMakeLists.txt
+        │   └── pty_jni.c                     ← android/native/pty_jni.c
+        ├── res/
+        │   ├── values/themes.xml             ← android/res/values/themes.xml
+        │   ├── values/colors.xml             ← android/res/values/colors.xml
+        │   └── xml/data_extraction_rules.xml ← android/res/xml/data_extraction_rules.xml
+        └── assets/
+            └── sovereign-app-export/         ← the web export root
+                ├── index.html
+                ├── favicon.svg
+                ├── css/styles.css
+                ├── js/
+                │   ├── app.js
+                │   ├── state.js
+                │   ├── bridge.js
+                │   ├── commands.js
+                │   ├── hardware.js
+                │   └── avatar.js
+                └── assets/
+                    ├── sigil.svg
+                    ├── part-head.svg
+                    ├── part-hair.svg
+                    ├── part-garment.svg
+                    └── banner-source.jpg
+```
+
+Copy the export **as a folder** (`cp -R`), not file-by-file — the relative
+module imports resolve inside `sovereign-app-export/`.
+
+`banner.jpg` and `icon.jpg` at the repo root are **store listing assets**, not
+app assets. Don't ship them into `assets/`; they'd just inflate the APK.
+
+### What `index.html` should NOT reference in the APK build
+
+Nothing. There are no CDN links, no external fonts, no remote images. The
+`favicon.svg` link resolves inside the subtree. Verify with:
+
+```bash
+grep -rEn 'https?://' app/src/main/assets/sovereign-app-export/ || echo "clean"
+```
+
+The only expected hits are the `xmlns="http://www.w3.org/2000/svg"` namespace
+declarations inside the SVG files, which are identifiers, never requests.
+
+---
+
+## 3. How the URL mapping works
+
+```
+ENTRY_URL = https://appassets.androidplatform.net/assets/sovereign-app-export/index.html
+                     └── asset loader domain ──┘ └ path handler ┘ └── subtree ──┘
+```
+
+`WebViewAssetLoader.Builder().addPathHandler("/assets/", AssetsPathHandler(ctx))`
+maps the `/assets/` prefix onto `src/main/assets/`. A request for
+`/assets/sovereign-app-export/js/app.js` is served from
+`src/main/assets/sovereign-app-export/js/app.js` as `text/javascript`.
+
+This is why persistence works: the page origin is
+`https://appassets.androidplatform.net`, a real secure origin with a stable
+storage partition. On `file://` the origin is opaque, and IndexedDB/localStorage
+get isolated or silently dropped depending on the WebView build.
+
+Change the subtree name? Edit `WEB_ROOT` in `MainActivity.kt` — one constant.
+
+---
+
+## 4. Manifest decisions worth knowing
+
+The manifest in this repo differs from a naive draft in four places, each for a
+reason you'd otherwise hit at build or runtime.
+
+| Change | Why |
+| --- | --- |
+| `xmlns:android="http://schemas.android.com/apk/res/android"` | The namespace URI must be exact. `http://android.com` parses as an unknown namespace, and every `android:` attribute then fails with *"attribute android:… not found"*. |
+| `package` attribute removed | AGP 8 hard-errors on it. It moved to `namespace` in Gradle. |
+| `android:windowSoftInputMode="adjustResize"` added | Without it the soft keyboard covers the terminal input bar. On a terminal-first app that is a total failure mode, not a polish issue. |
+| `RECEIVE_BOOT_COMPLETED` removed | A boot permission with no `BOOT_COMPLETED` receiver behind it does nothing, yet still appears in the permission list. Add both together or neither. |
+| `android:screenOrientation="fullSensor"` added | The web layer is built for portrait **and** landscape; locking rotation would strand half of that work. |
+| `allowBackup="false"` + extraction rules | Keeps the vault off Google's cloud backup. Local-first means local. |
+
+Also added: `hardwareAccelerated` on both `<application>` and `<activity>`
+(the activity attribute is the one that actually matters for the WebView
+surface), and `usesCleartextTraffic="false"`.
+
+---
+
+## 5. `app/build.gradle.kts`
+
+```kotlin
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.sovereign.workspace"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.sovereign.workspace"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false      // keep as-is until you add proguard rules
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+
+    // §7 — delete this block if you skip the native PTY module.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.webkit:webkit:1.11.0")   // WebViewAssetLoader
+}
+```
+
+`androidx.webkit` is mandatory — `WebViewAssetLoader` lives there.
+
+---
+
+## 6. Launcher icons
+
+`AndroidManifest.xml` references `@mipmap/ic_launcher` and
+`@mipmap/ic_launcher_round`. A fresh Android Studio project generates both.
+If yours doesn't, either:
+
+- **Right-click `res` → New → Image Asset**, point it at `icon.jpg`
+  (512×512, at the repo root), or
+- delete the `android:roundIcon` line and keep only `android:icon`.
+
+A missing `@mipmap/ic_launcher_round` is a build error, not a warning.
+
+---
+
+## 7. Native PTY module (optional)
+
+`PtyShell.kt` works in two modes:
+
+| mode | how | what you get |
+| --- | --- | --- |
+| `pty` | `PtyShell` → `System.loadLibrary("sovereignpty")` → `forkpty` in C | controlling tty, job control, `SIGWINCH`, real `TIOCSWINSZ`, ANSI from `$TERM` |
+| `pipe` | `ProcessBuilder("/system/bin/sh")` | genuine `fork`+`exec`, pipes instead of a tty — no job control, no resize |
+
+The app boots fine without the NDK module and reports `transport: pipe` in
+`pty status`. To enable `pty` mode, copy `android/native/` into
+`app/src/main/cpp/`, keep the library name `sovereignpty`, and keep the
+`externalNativeBuild` block from §5.
+
+The C file does the exact syscall chain:
+
+```
+posix_openpt(O_RDWR|O_NOCTTY) → grantpt → unlockpt → ptsname_r
+  → fork → setsid → ioctl(slave, TIOCSCTTY) → dup2(0,1,2)
+  → execve("/system/bin/sh", {"sh","-i"}, env)
+```
+
+---
+
+## 8. What root actually changes
+
+Root does **not** come from a `<uses-permission>`. It comes from executing the
+`su` binary (Magisk / KernelSU), which authorises the caller and starts a child
+in a permissive-ish domain.
+
+| operation | without root | with root |
+| --- | --- | --- |
+| read `/proc/*` (thermal, uptime, meminfo) | usually works | works |
+| read `/sys/class/power_supply/*` | usually works | works |
+| write `/sys/class/leds/*/brightness` | `EACCES` | works **if** SELinux allows the domain |
+| write `/sys/class/backlight/*/brightness` | `EACCES` | works, node path is per-chipset |
+| open `/dev/ptmx` from the app | denied (untrusted_app) | allowed |
+
+`HardwareBridge.kt` reports the raw failure (`EACCES`, `ENOENT`, or the denial
+text from the su manager) instead of pretending success. Read that string before
+you assume SELinux is the blocker — half the time it's a wrong node path for the
+chipset, which is exactly why `js/hardware.js` carries per-vendor maps.
+
+**Test on the actual device.** `/sys` layouts are not portable. `hw profiles`
+prints which map is active; `hw profile pixel` switches it.
+
+---
+
+## 9. Build
+
+```bash
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+./gradlew assembleRelease     # needs signingConfigs
+```
+
+Release signing:
+
+```bash
+keytool -genkey -v -keystore sovereign.jks -keyalg RSA \
+        -keysize 2048 -validity 10000 -alias sovereign
+```
+
+---
+
+## 10. Debugging
+
+- Device over USB → desktop Chrome → `chrome://inspect` → *inspect* on the
+  WebView. Full DevTools including Application → IndexedDB.
+- Console is mirrored to logcat under tag `SovereignWeb` (from
+  `WebChromeClient.onConsoleMessage`).
+- Bridge traffic: `adb logcat -s SovereignWeb` then run `bridge ping` in the
+  app's terminal.
+
+---
+
+## 11. Pre-APK runtime check (do this first)
+
+Publishing to an unlisted URL exercises the *exact* code that ships in the APK —
+same modules, same IndexedDB paths, same pointer events. The only thing it does
+not cover is the native bridge (which reports `desktop` there, correctly).
+
+Worth tapping through on a real phone:
+
+1. Load → violet paints, no white flash, no console errors.
+2. Terminal → type `hel` → ghost tail appears → `Tab` accepts.
+3. Tap a quick-insert chip → **keyboard must keep focus** (popover uses
+   `pointerdown`, not `click`).
+4. Builder → drag each of the six sliders → avatar and JSON matrix follow.
+5. Save to Vault → switch to Vault → the row is already there (no reload).
+6. Gallery → Deploy → the card flips to `live`.
+7. Rotate to landscape → two columns, input bar still reachable.
+8. Reload the page → the vault survives (this is the storage-origin test).
+9. `bridge status` → reports `desktop`, logs to console, throws nothing.

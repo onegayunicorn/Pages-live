@@ -1,0 +1,683 @@
+/**
+ * SOVEREIGN — js/hardware.js
+ * ---------------------------------------------------------------------------
+ * The kernel-facing surface of the shell.
+ *
+ * A browser/WebView cannot fork(), cannot open /dev/ptmx and cannot write to
+ * /sys. That work happens in the native container (android/PtyShell.kt and
+ * android/HardwareBridge.kt). What this module owns is everything ABOVE the
+ * syscall:
+ *
+ *   1. DEVICE_PROFILES — per-chipset node maps. Android's HAL makes one
+ *      command work everywhere; dropping to the kernel does not. A Pixel
+ *      backlight is not a Xiaomi backlight. Each profile here is a different
+ *      set of absolute paths, and the shell refuses to touch a path that is
+ *      not declared for the active device.
+ *
+ *   2. guardPath() — the allowlist. Only /sys/, /proc/ and /dev/ are addressable,
+ *      `..` traversal is rejected, and shell metacharacters are refused so a
+ *      value can never be smuggled into a `su -c` string.
+ *
+ *   3. readNode() / writeNode() — the request builders. They validate, clamp to
+ *      the declared range, and hand an envelope to the bridge. With no native
+ *      host they return a DETERMINISTIC SIMULATION, clearly flagged, so the
+ *      whole shell stays explorable offline in a desktop browser.
+ *
+ * Nothing in this file executes anything. It is a schema, a guard and a
+ * fallback model.
+ */
+
+import { NativeBridge } from './bridge.js';
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. ADDRESSABLE SURFACES
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Absolute prefixes the shell is allowed to address. Everything else is out. */
+export const SURFACE_ROOTS = ['/sys/', '/proc/', '/dev/'];
+
+/**
+ * Hard denials, checked before anything else. These are the shapes that turn a
+ * data write into code execution once a value reaches `su -c`.
+ */
+export const DENY_RULES = [
+  { id: 'traversal', re: /\.\./, reason: 'path traversal (`..`) is refused' },
+  { id: 'metachar', re: /[;&|`$(){}\[\]<>*?!#~]/ , reason: 'shell metacharacters are refused — values are literals only' },
+  { id: 'newline', re: /[\n\r\0]/, reason: 'control characters are refused' },
+  { id: 'relative', re: /^[^/]/, reason: 'paths must be absolute' },
+];
+
+/**
+ * Node kinds:
+ *   numeric — a level or frequency, clamped into [min, max]
+ *   enum    — one of `values`, matched case-insensitively and echoed canonically
+ *   readonly — never writable, whatever the filesystem says
+ */
+export const DEVICE_PROFILES = [
+  {
+    id: 'generic',
+    label: 'generic aosp (reference map)',
+    soc: 'unspecified',
+    note: 'Fallback map for unknown hardware. Verify every path on the target before writing.',
+    nodes: {
+      backlight: {
+        path: '/sys/class/backlight/backlight/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 255,
+        unit: 'level',
+        desc: 'panel backlight level',
+      },
+      torch: {
+        path: '/sys/class/leds/torch/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 1,
+        unit: 'bool',
+        desc: 'torch / flash element',
+      },
+      ledCharging: {
+        path: '/sys/class/leds/charging/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 255,
+        unit: 'level',
+        desc: 'charge LED',
+      },
+      batteryCapacity: {
+        path: '/sys/class/power_supply/battery/capacity',
+        mode: 'r',
+        kind: 'numeric',
+        min: 0,
+        max: 100,
+        unit: 'percent',
+        desc: 'state of charge',
+      },
+      batteryStatus: {
+        path: '/sys/class/power_supply/battery/status',
+        mode: 'r',
+        kind: 'enum',
+        values: ['Charging', 'Discharging', 'Full', 'Not charging'],
+        desc: 'charger state',
+      },
+      batteryTemp: {
+        path: '/sys/class/power_supply/battery/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 250,
+        max: 470,
+        unit: 'tenths °C',
+        desc: 'cell temperature',
+      },
+      cpuMaxFreq: {
+        path: '/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 300000,
+        max: 2841600,
+        unit: 'kHz',
+        desc: 'cpu0 ceiling',
+      },
+      thermalSoC: {
+        path: '/sys/class/thermal/thermal_zone0/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 30000,
+        max: 95000,
+        unit: 'milli-°C',
+        desc: 'soc thermal zone',
+      },
+    },
+  },
+  {
+    id: 'pixel',
+    label: 'google pixel (tensor)',
+    soc: 'tensor g1/g2/g3',
+    note: 'Pixel panels expose `panel0-backlight`; the torch lives under `flash`.',
+    nodes: {
+      backlight: {
+        path: '/sys/class/backlight/panel0-backlight/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 4095,
+        unit: 'level',
+        desc: 'display panel 0',
+      },
+      maxBacklight: {
+        path: '/sys/class/backlight/panel0-backlight/max_brightness',
+        mode: 'r',
+        kind: 'numeric',
+        min: 0,
+        max: 4095,
+        unit: 'level',
+        desc: 'panel ceiling',
+      },
+      torch: {
+        path: '/sys/class/leds/flash/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 1,
+        unit: 'bool',
+        desc: 'rear flash element',
+      },
+      batteryCapacity: {
+        path: '/sys/class/power_supply/battery/capacity',
+        mode: 'r',
+        kind: 'numeric',
+        min: 0,
+        max: 100,
+        unit: 'percent',
+        desc: 'state of charge',
+      },
+      batteryStatus: {
+        path: '/sys/class/power_supply/battery/status',
+        mode: 'r',
+        kind: 'enum',
+        values: ['Charging', 'Discharging', 'Full', 'Not charging'],
+        desc: 'charger state',
+      },
+      batteryTemp: {
+        path: '/sys/class/power_supply/battery/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 250,
+        max: 470,
+        unit: 'tenths °C',
+        desc: 'cell temperature',
+      },
+      gpuFreq: {
+        path: '/sys/class/devfreq/17000000.gpu/max_freq',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 200000000,
+        max: 890000000,
+        unit: 'Hz',
+        desc: 'mali max clock',
+      },
+      thermalSoC: {
+        path: '/sys/class/thermal/thermal_zone1/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 30000,
+        max: 95000,
+        unit: 'milli-°C',
+        desc: 'soc thermal zone',
+      },
+    },
+  },
+  {
+    id: 'samsung',
+    label: 'samsung galaxy (exynos / sd8)',
+    soc: 'exynos 2100-2400 · snapdragon 8 gen',
+    note: 'Samsung keeps backlight under `panel`, and charge LEDs rarely exist.',
+    nodes: {
+      backlight: {
+        path: '/sys/class/backlight/panel/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 255,
+        unit: 'level',
+        desc: 'display panel',
+      },
+      torch: {
+        path: '/sys/class/leds/led:flash_0/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 1,
+        unit: 'bool',
+        desc: 'rear flash',
+      },
+      batteryCapacity: {
+        path: '/sys/class/power_supply/battery/capacity',
+        mode: 'r',
+        kind: 'numeric',
+        min: 0,
+        max: 100,
+        unit: 'percent',
+        desc: 'state of charge',
+      },
+      batteryStatus: {
+        path: '/sys/class/power_supply/battery/status',
+        mode: 'r',
+        kind: 'enum',
+        values: ['Charging', 'Discharging', 'Full', 'Not charging'],
+        desc: 'charger state',
+      },
+      batteryCurrent: {
+        path: '/sys/class/power_supply/battery/current_now',
+        mode: 'r',
+        kind: 'numeric',
+        min: -2500000,
+        max: 3000000,
+        unit: 'µA',
+        desc: 'instant current',
+      },
+      cpuMaxFreq: {
+        path: '/sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 300000,
+        max: 2802000,
+        unit: 'kHz',
+        desc: 'prime core ceiling',
+      },
+      thermalSoC: {
+        path: '/sys/class/thermal/thermal_zone0/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 30000,
+        max: 95000,
+        unit: 'milli-°C',
+        desc: 'soc thermal zone',
+      },
+    },
+  },
+  {
+    id: 'xiaomi',
+    label: 'xiaomi / redmi (mediatek · sm)',
+    soc: 'dimensity · snapdragon 7/8 series',
+    note: 'MediaTek builds often expose two backlight nodes; `panel` is the live one.',
+    nodes: {
+      backlight: {
+        path: '/sys/class/leds/lcd-backlight/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 2047,
+        unit: 'level',
+        desc: 'lcd backlight',
+      },
+      torch: {
+        path: '/sys/class/leds/led:torch_0/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 1,
+        unit: 'bool',
+        desc: 'torch element',
+      },
+      ledCharging: {
+        path: '/sys/class/leds/white/brightness',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 0,
+        max: 255,
+        unit: 'level',
+        desc: 'notification LED',
+      },
+      batteryCapacity: {
+        path: '/sys/class/power_supply/battery/capacity',
+        mode: 'r',
+        kind: 'numeric',
+        min: 0,
+        max: 100,
+        unit: 'percent',
+        desc: 'state of charge',
+      },
+      batteryStatus: {
+        path: '/sys/class/power_supply/battery/status',
+        mode: 'r',
+        kind: 'enum',
+        values: ['Charging', 'Discharging', 'Full', 'Not charging'],
+        desc: 'charger state',
+      },
+      batteryTemp: {
+        path: '/sys/class/power_supply/battery/temp',
+        mode: 'r',
+        kind: 'numeric',
+        min: 250,
+        max: 470,
+        unit: 'tenths °C',
+        desc: 'cell temperature',
+      },
+      cpuMaxFreq: {
+        path: '/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq',
+        mode: 'rw',
+        kind: 'numeric',
+        min: 300000,
+        max: 2600000,
+        unit: 'kHz',
+        desc: 'cpu0 ceiling',
+      },
+    },
+  },
+];
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. MODULE STATE
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** Active device profile id. Defaults to the reference map. */
+let activeProfileId = 'generic';
+
+/** Rendered values, kept so a simulated write is visible on the next read. */
+const simulatedValues = new Map();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. PROFILE LOOKUP
+   ═════════════════════════════════════════════════════════════════════════ */
+
+export function listProfiles() {
+  return DEVICE_PROFILES.map((profile) => ({
+    id: profile.id,
+    label: profile.label,
+    soc: profile.soc,
+    note: profile.note,
+    nodes: Object.keys(profile.nodes).length,
+    active: profile.id === activeProfileId,
+  }));
+}
+
+/** @param {string} id */
+export function getProfile(id) {
+  const needle = String(id || '').toLowerCase();
+  return DEVICE_PROFILES.find((profile) => profile.id === needle) || null;
+}
+
+export function getActiveProfileId() {
+  return activeProfileId;
+}
+
+export function getActiveProfile() {
+  return getProfile(activeProfileId) || DEVICE_PROFILES[0];
+}
+
+/**
+ * @param {string} id
+ * @returns {{ok:boolean, id?:string, label?:string, error?:string}}
+ */
+export function setActiveProfile(id) {
+  const profile = getProfile(id);
+  if (!profile) {
+    return { ok: false, error: `unknown device profile "${id}" — try: ${DEVICE_PROFILES.map((p) => p.id).join(', ')}` };
+  }
+  activeProfileId = profile.id;
+  return { ok: true, id: profile.id, label: profile.label };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. NODE ACCESS
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** @returns {Array<{key:string, path:string, mode:string, kind:string, unit?:string, desc:string}>} */
+export function listNodes(profileId) {
+  const profile = profileId ? getProfile(profileId) || getActiveProfile() : getActiveProfile();
+  return Object.keys(profile.nodes)
+    .sort()
+    .map((key) => ({ key, ...profile.nodes[key] }));
+}
+
+/** Node keys only — fed to the offline predictor as shell vocabulary. */
+export function listNodeKeys() {
+  return listNodes().map((node) => node.key);
+}
+
+/** Every absolute path in the active map, for completion and docs. */
+export function listNodePaths() {
+  return listNodes().map((node) => node.path);
+}
+
+/**
+ * Resolve a node key, or a key from another profile (so `hw read backlight`
+ * still works after switching devices).
+ * @param {string} key
+ * @returns {Object|null}
+ */
+export function resolveNode(key) {
+  const needle = String(key || '').trim().toLowerCase();
+  if (!needle) return null;
+  const active = getActiveProfile();
+  if (active.nodes[needle]) return { key: needle, ...active.nodes[needle] };
+  // Fall back to an exact key match on any profile; the path still belongs to
+  // that profile, which is what the operator asked for.
+  for (const profile of DEVICE_PROFILES) {
+    if (profile.nodes[needle]) return { key: needle, ...profile.nodes[needle], profileId: profile.id };
+  }
+  return null;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. GUARD
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Validate an absolute path against the allowlist.
+ * This is the only function that decides whether a path may be touched, and it
+ * is intentionally the most boring code in the file.
+ *
+ * @param {string} rawPath
+ * @returns {{ok:boolean, path?:string, reason?:string, rule?:string}}
+ */
+export function guardPath(rawPath) {
+  const path = String(rawPath == null ? '' : rawPath).trim();
+  if (!path) return { ok: false, reason: 'empty path', rule: 'empty' };
+
+  for (const rule of DENY_RULES) {
+    if (rule.re.test(path)) return { ok: false, reason: rule.reason, rule: rule.id };
+  }
+
+  const onSurface = SURFACE_ROOTS.some((root) => path.startsWith(root));
+  if (!onSurface) {
+    return {
+      ok: false,
+      reason: `outside the addressable surfaces (${SURFACE_ROOTS.join(' ')} )`,
+      rule: 'surface',
+    };
+  }
+
+  return { ok: true, path };
+}
+
+/** Rules, for `sys` / `hw guard` output. Never mutates. */
+export function describeGuard() {
+  return {
+    roots: SURFACE_ROOTS.slice(),
+    rules: DENY_RULES.map((rule) => rule.reason),
+    writeRequires: 'root + SELinux permissive (or a targeted policy for the node)',
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. DETERMINISTIC SIMULATION
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/** FNV-1a, 32-bit — stable across reloads, no crypto needed. */
+function hash32(text) {
+  let h = 2166136261;
+  const str = String(text);
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * A value that is stable for a given node within a 60-second window, so the UI
+ * looks alive without flickering on every keystroke.
+ */
+function driftSalt(path) {
+  return Math.floor(Date.now() / 60000) + hash32(`${activeProfileId}:${path}`);
+}
+
+function simulateRead(node) {
+  const cached = simulatedValues.get(node.path);
+  if (cached !== undefined && node.mode === 'rw') return cached;
+
+  const salt = driftSalt(node.path);
+  if (node.kind === 'enum') {
+    const values = Array.isArray(node.values) && node.values.length ? node.values : ['Unknown'];
+    return values[salt % values.length];
+  }
+
+  const min = Number.isFinite(node.min) ? node.min : 0;
+  const max = Number.isFinite(node.max) ? node.max : 255;
+  const span = max - min;
+  if (span <= 0) return String(min);
+
+  // A gentle wobble around the midpoint keeps readings plausible rather than
+  // pinning them to the range maximum.
+  const wobble = (salt % 1000) / 1000;
+  let value;
+  if (node.key === 'batteryCapacity') value = 34 + Math.round(wobble * 62);
+  else if (node.key === 'batteryTemp') value = 268 + Math.round(wobble * 130);
+  else if (node.key === 'thermalSoC') value = 32000 + Math.round(wobble * 21000);
+  else if (node.key === 'backlight') value = Math.round(min + span * (0.45 + wobble * 0.4));
+  else if (node.key === 'torch' || node.key === 'ledCharging') value = wobble > 0.82 ? max : min;
+  else if (node.key === 'cpuMaxFreq' || node.key === 'gpuFreq') value = Math.round(min + span * (0.6 + wobble * 0.4));
+  else if (node.key === 'batteryCurrent') value = Math.round(-900000 + wobble * 2400000);
+  else value = Math.round(min + span * wobble);
+
+  return value;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. READ / WRITE REQUESTS
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Read one node.
+ * @param {string} key
+ * @returns {{ok:boolean, key?:string, path?:string, value?:string, mode?:string, simulated?:boolean, note?:string, error?:string}}
+ */
+export function readNode(key) {
+  const node = resolveNode(key);
+  if (!node) return { ok: false, error: `no node named "${key}" in the ${getActiveProfile().id} map` };
+
+  const guard = guardPath(node.path);
+  if (!guard.ok) return { ok: false, error: `node path rejected — ${guard.reason}` };
+
+  const envelope = NativeBridge.postMessage('hw.read', { path: node.path, node: node.key });
+  if (envelope.transport === 'native' && !envelope.simulated) {
+    // The native side answers asynchronously with `hw.value`; the caller prints
+    // the request receipt and the stream delivers the payload.
+    return {
+      ok: true,
+      key: node.key,
+      path: node.path,
+      value: null,
+      mode: node.mode,
+      simulated: false,
+      note: 'request sent — the value arrives on the inbound stream',
+    };
+  }
+
+  return {
+    ok: true,
+    key: node.key,
+    path: node.path,
+    value: String(simulateRead(node)),
+    mode: node.mode,
+    simulated: true,
+    note: 'simulated — no native host, this is a local model of the node',
+  };
+}
+
+/**
+ * Write one node.
+ * @param {string} key
+ * @param {string|number} rawValue
+ * @returns {{ok:boolean, key?:string, path?:string, value?:string, clampedFrom?:string, simulated?:boolean, note?:string, error?:string}}
+ */
+export function writeNode(key, rawValue) {
+  const node = resolveNode(key);
+  if (!node) return { ok: false, error: `no node named "${key}" in the ${getActiveProfile().id} map` };
+  if (node.mode !== 'rw') return { ok: false, error: `${node.key} is read-only on this map (${node.path})` };
+
+  const guard = guardPath(node.path);
+  if (!guard.ok) return { ok: false, error: `node path rejected — ${guard.reason}` };
+
+  const value = normalizeValue(node, rawValue);
+  if (!value.ok) return { ok: false, error: value.error };
+
+  const envelope = NativeBridge.postMessage('hw.write', {
+    path: node.path,
+    node: node.key,
+    value: value.value,
+    requiresRoot: true,
+  });
+
+  if (envelope.transport === 'native' && !envelope.simulated) {
+    return {
+      ok: true,
+      key: node.key,
+      path: node.path,
+      value: value.value,
+      clampedFrom: value.clampedFrom || undefined,
+      simulated: false,
+      note: 'write dispatched to the native host',
+    };
+  }
+
+  simulatedValues.set(node.path, value.value);
+  return {
+    ok: true,
+    key: node.key,
+    path: node.path,
+    value: value.value,
+    clampedFrom: value.clampedFrom || undefined,
+    simulated: true,
+    note: 'simulated — the value was recorded locally, no hardware was touched',
+  };
+}
+
+/** Clamp numeric nodes; canonicalise enum nodes; reject anything else. */
+function normalizeValue(node, rawValue) {
+  const raw = String(rawValue == null ? '' : rawValue).trim();
+  if (!raw) return { ok: false, error: 'a value is required' };
+  if (DENY_RULES.some((rule) => rule.id !== 'relative' && rule.re.test(raw))) {
+    return { ok: false, error: 'value contains shell metacharacters — literals only' };
+  }
+
+  if (node.kind === 'enum') {
+    const values = Array.isArray(node.values) ? node.values : [];
+    const match = values.find((candidate) => candidate.toLowerCase() === raw.toLowerCase());
+    if (!match) return { ok: false, error: `expected one of: ${values.join(' | ')}` };
+    return { ok: true, value: match };
+  }
+
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) return { ok: false, error: `expected a number, got "${raw}"` };
+  const min = Number.isFinite(node.min) ? node.min : 0;
+  const max = Number.isFinite(node.max) ? node.max : 255;
+  const clamped = Math.min(max, Math.max(min, Math.round(numeric)));
+  if (clamped !== Math.round(numeric)) {
+    return { ok: true, value: String(clamped), clampedFrom: String(Math.round(numeric)) };
+  }
+  return { ok: true, value: String(clamped) };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. TELEMETRY SNAPSHOT (for `sys`)
+   ═════════════════════════════════════════════════════════════════════════ */
+
+export function snapshot() {
+  const profile = getActiveProfile();
+  const battery = ['batteryCapacity', 'batteryStatus', 'batteryTemp']
+    .map((key) => {
+      const node = profile.nodes[key];
+      if (!node) return null;
+      return { key, value: String(simulateRead({ key, ...node })), unit: node.unit || '' };
+    })
+    .filter(Boolean);
+
+  return {
+    profile: { id: profile.id, label: profile.label, soc: profile.soc },
+    surfaces: SURFACE_ROOTS.slice(),
+    nodes: Object.keys(profile.nodes).length,
+    writable: Object.keys(profile.nodes).filter((key) => profile.nodes[key].mode === 'rw').length,
+    battery,
+  };
+}
+
+/** Test/relaunch helper: drop cached simulated values. */
+export function resetSimulation() {
+  simulatedValues.clear();
+}

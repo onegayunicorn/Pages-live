@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mirrors --void in css/styles.css so native chrome and the web layer agree. -->
+<resources>
+    <color name="sovereign_void">#0C0618</color>
+    <color name="sovereign_accent">#A879FF</color>
+</resources>

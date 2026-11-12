@@ -1,0 +1,699 @@
+/**
+ * SOVEREIGN — js/state.js
+ * ---------------------------------------------------------------------------
+ * Local-first persistence engine.
+ *
+ *   1. IndexedDB is the primary store (object store: profiles, prefs).
+ *   2. localStorage is the automatic fallback for containers where IndexedDB
+ *      is unavailable (rare WebView configs, private modes, file:// quirks).
+ *   3. An in-memory Map is the last resort so the app NEVER crashes when the
+ *      storage layer is missing entirely.
+ *
+ * The public surface is entirely synchronous after `init()` resolves, because
+ * every record is mirrored into an in-memory cache. That is what makes the
+ * Vault tab repaint the instant the Builder saves a record.
+ *
+ * All state lives on the device. There is no network code in this file.
+ */
+
+/* ── keys & constants ───────────────────────────────────────────────────── */
+
+export const DB_NAME = 'sovereign';
+export const DB_VERSION = 1;
+export const STORE_PROFILES = 'profiles';
+export const STORE_PREFS = 'prefs';
+
+const LS_PROFILES = 'sovereign.profiles.v1';
+const LS_PREFS = 'sovereign.prefs.v1';
+
+export const THEMES = ['violet', 'ember', 'circuit', 'void', 'bone'];
+export const DEFAULT_THEME = 'violet'; // absolute boot default
+
+/** The blank character configuration used by the Builder on first load. */
+export const DEFAULT_CONFIG = Object.freeze({
+  headBlend: 4,
+  blendMix: 52,
+  hairOverlay: 3,
+  skin: 5,
+  features: 2,
+  clothingTier: 2,
+  archetype: 'fixer',
+  district: 'k-9 yards',
+  voice: 'gravel',
+});
+
+/* ── module state ───────────────────────────────────────────────────────── */
+
+/** @type {'indexeddb'|'localstorage'|'memory'|'booting'} */
+let storeMode = 'booting';
+
+/** @type {IDBDatabase|null} */
+let db = null;
+
+/** @type {Map<string, Object>} id -> profile */
+const cache = new Map();
+
+/** @type {Object<string, any>} */
+let prefs = {};
+
+/** @type {Set<Function>} */
+const listeners = new Set();
+
+const nowIso = () => new Date().toISOString();
+
+/* ── small utilities ────────────────────────────────────────────────────── */
+
+/** RFC4122-ish id that works without crypto. */
+export function uid(prefix = 'prf') {
+  const rnd = () => Math.floor(Math.random() * 0x100000000).toString(36);
+  return `${prefix}-${Date.now().toString(36)}${rnd()}${rnd()}`;
+}
+
+/** Human/shell friendly handle derived from a name. */
+export function slugify(name) {
+  const base = String(name || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28);
+  return base || 'unnamed';
+}
+
+const clampInt = (value, min, max, fallback) => {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+/** Deep-ish clone that is safe for plain config objects. */
+export function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+/* ── event bus ──────────────────────────────────────────────────────────── */
+
+/**
+ * Subscribe to store mutations.
+ * @param {(evt:{type:string, detail?:any}) => void} fn
+ * @returns {() => void} unsubscribe
+ */
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function emit(type, detail) {
+  listeners.forEach((fn) => {
+    try {
+      fn({ type, detail });
+    } catch (err) {
+      console.warn('[state] listener threw', err);
+    }
+  });
+}
+
+/* ── raw storage backends ───────────────────────────────────────────────── */
+
+function lsAvailable() {
+  try {
+    const probe = '__sovereign_probe__';
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function readJson(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch (err) {
+    console.warn('[state] json read failed for', key, err);
+    return fallback;
+  }
+}
+
+function writeJson(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (err) {
+    console.warn('[state] json write failed for', key, err);
+    return false;
+  }
+}
+
+function openDatabase() {
+  return new Promise((resolve) => {
+    if (typeof window.indexedDB === 'undefined') {
+      resolve(null);
+      return;
+    }
+    let request;
+    try {
+      request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      console.warn('[state] indexedDB.open threw', err);
+      resolve(null);
+      return;
+    }
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE_PROFILES)) {
+        const store = database.createObjectStore(STORE_PROFILES, { keyPath: 'id' });
+        store.createIndex('updatedAt', 'updatedAt', { unique: false });
+      }
+      if (!database.objectStoreNames.contains(STORE_PREFS)) {
+        database.createObjectStore(STORE_PREFS, { keyPath: 'key' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      console.warn('[state] indexedDB error', request.error);
+      resolve(null);
+    };
+    request.onblocked = () => {
+      console.warn('[state] indexedDB blocked — falling back');
+      resolve(null);
+    };
+  });
+}
+
+function idbAll(storeName) {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idbPut(storeName, value) {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      resolve(false);
+      return;
+    }
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function idbDelete(storeName, key) {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      resolve(false);
+      return;
+    }
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function idbClear(storeName) {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      resolve(false);
+      return;
+    }
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).clear();
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ── boot ───────────────────────────────────────────────────────────────── */
+
+/**
+ * Initialise the store, hydrate the cache and load preferences.
+ * Safe to call more than once — later calls are no-ops.
+ * @returns {Promise<{mode:string, profiles:number}>}
+ */
+export async function init() {
+  if (storeMode !== 'booting') {
+    return { mode: storeMode, profiles: cache.size };
+  }
+
+  db = await openDatabase();
+
+  if (db) {
+    storeMode = 'indexeddb';
+    try {
+      const rows = await idbAll(STORE_PROFILES);
+      rows.forEach((row) => cache.set(row.id, normalizeProfile(row)));
+      const prefRows = await idbAll(STORE_PREFS);
+      prefRows.forEach((row) => {
+        prefs[row.key] = row.value;
+      });
+    } catch (err) {
+      console.warn('[state] idb hydrate failed', err);
+      storeMode = 'memory';
+    }
+  } else if (lsAvailable()) {
+    storeMode = 'localstorage';
+    const rows = readJson(LS_PROFILES, []);
+    if (Array.isArray(rows)) rows.forEach((row) => cache.set(row.id, normalizeProfile(row)));
+    prefs = readJson(LS_PREFS, {}) || {};
+  } else {
+    storeMode = 'memory';
+  }
+
+  // Mirror prefs into localStorage as a cheap resilience layer even on IDB.
+  if (storeMode === 'indexeddb' && lsAvailable()) {
+    const mirror = readJson(LS_PROFILES, null);
+    if (!Array.isArray(mirror)) writeJson(LS_PROFILES, listProfiles());
+  }
+
+  emit('store:ready', { mode: storeMode, profiles: cache.size });
+  return { mode: storeMode, profiles: cache.size };
+}
+
+export function getMode() {
+  return storeMode;
+}
+
+/* ── normalisation ──────────────────────────────────────────────────────── */
+
+/**
+ * Coerce any object (imported, seeded, hand-edited) into a valid profile.
+ * @param {any} raw
+ * @returns {Object}
+ */
+export function normalizeProfile(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const cfgIn = source.config && typeof source.config === 'object' ? source.config : source;
+  const name = String(source.name || source.operator || 'Unnamed Operator').trim().slice(0, 48);
+  const config = {
+    headBlend: clampInt(cfgIn.headBlend, 0, 9, DEFAULT_CONFIG.headBlend),
+    blendMix: clampInt(cfgIn.blendMix, 0, 100, DEFAULT_CONFIG.blendMix),
+    hairOverlay: clampInt(cfgIn.hairOverlay, 0, 12, DEFAULT_CONFIG.hairOverlay),
+    skin: clampInt(cfgIn.skin, 0, 9, DEFAULT_CONFIG.skin),
+    features: clampInt(cfgIn.features, 0, 12, DEFAULT_CONFIG.features),
+    clothingTier: clampInt(cfgIn.clothingTier, 0, 5, DEFAULT_CONFIG.clothingTier),
+    archetype: String(cfgIn.archetype || DEFAULT_CONFIG.archetype).slice(0, 32),
+    district: String(cfgIn.district || DEFAULT_CONFIG.district).slice(0, 32),
+    voice: String(cfgIn.voice || DEFAULT_CONFIG.voice).slice(0, 32),
+  };
+  const createdAt = source.createdAt || nowIso();
+  return {
+    id: String(source.id || uid()),
+    name,
+    slug: String(source.slug || slugify(name)),
+    config,
+    createdAt,
+    updatedAt: source.updatedAt || createdAt,
+    deployedAt: source.deployedAt || null,
+    seed: Boolean(source.seed),
+    note: String(source.note || '').slice(0, 200),
+  };
+}
+
+/* ── profiles CRUD ──────────────────────────────────────────────────────── */
+
+/** @returns {Object[]} newest-first */
+export function listProfiles() {
+  return Array.from(cache.values()).sort((a, b) => {
+    const bt = Date.parse(b.updatedAt) || 0;
+    const at = Date.parse(a.updatedAt) || 0;
+    return bt - at;
+  });
+}
+
+export function countProfiles() {
+  return cache.size;
+}
+
+/**
+ * @param {string} id
+ * @returns {Object|undefined}
+ */
+export function getProfile(id) {
+  if (!id) return undefined;
+  const direct = cache.get(id);
+  if (direct) return direct;
+  const needle = String(id).toLowerCase();
+  return listProfiles().find(
+    (p) => p.slug === needle || p.name.toLowerCase() === needle || p.id.toLowerCase() === needle
+  );
+}
+
+/**
+ * Fuzzy lookup used by shell commands: exact id, then slug, then name, then
+ * a unique substring match.
+ * @param {string} query
+ */
+export function findProfile(query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return undefined;
+  const all = listProfiles();
+  const exact =
+    all.find((p) => p.id.toLowerCase() === needle) ||
+    all.find((p) => p.slug === needle) ||
+    all.find((p) => p.name.toLowerCase() === needle);
+  if (exact) return exact;
+  const partial = all.filter(
+    (p) => p.slug.includes(needle) || p.name.toLowerCase().includes(needle) || p.id.includes(needle)
+  );
+  return partial.length ? partial[0] : undefined;
+}
+
+async function persistProfile(profile) {
+  cache.set(profile.id, profile);
+  if (storeMode === 'indexeddb' && db) {
+    try {
+      await idbPut(STORE_PROFILES, profile);
+    } catch (err) {
+      console.warn('[state] idb put failed, mirroring to localStorage', err);
+      writeJson(LS_PROFILES, listProfiles());
+    }
+  } else if (storeMode === 'localstorage') {
+    writeJson(LS_PROFILES, listProfiles());
+  }
+}
+
+/**
+ * Create or update a profile. Passing an object with an existing `id` updates
+ * in place; anything else becomes a new record.
+ * @param {Object} raw
+ * @returns {Promise<Object>} the stored profile
+ */
+export async function saveProfile(raw) {
+  const incoming = normalizeProfile(raw);
+  const existing = cache.get(incoming.id);
+  const record = existing
+    ? { ...existing, ...incoming, createdAt: existing.createdAt, updatedAt: nowIso() }
+    : { ...incoming, updatedAt: nowIso() };
+
+  // Keep slugs unique so the shell can address records by handle.
+  const taken = listProfiles().some((p) => p.slug === record.slug && p.id !== record.id);
+  if (taken) record.slug = `${record.slug}-${record.id.slice(-3)}`;
+
+  await persistProfile(record);
+  emit('profile:saved', record);
+  return record;
+}
+
+/**
+ * @param {string} id
+ * @returns {Promise<boolean>}
+ */
+export async function deleteProfile(id) {
+  const target = getProfile(id);
+  if (!target) return false;
+  cache.delete(target.id);
+  if (storeMode === 'indexeddb' && db) {
+    try {
+      await idbDelete(STORE_PROFILES, target.id);
+    } catch (err) {
+      console.warn('[state] idb delete failed', err);
+      writeJson(LS_PROFILES, listProfiles());
+    }
+  } else if (storeMode === 'localstorage') {
+    writeJson(LS_PROFILES, listProfiles());
+  }
+  emit('profile:deleted', target);
+  return true;
+}
+
+/**
+ * Mark one profile as the deployed/active operator and return it.
+ * @param {string} id
+ */
+export async function markDeployed(id) {
+  const target = getProfile(id);
+  if (!target) return undefined;
+  const stamp = nowIso();
+  const record = { ...target, deployedAt: stamp, updatedAt: stamp };
+  await persistProfile(record);
+  await setPref('activeProfile', record.id);
+  emit('profile:deployed', record);
+  return record;
+}
+
+/**
+ * Create the record directly from a Builder config without touching existing
+ * ids (used by the "Save" button).
+ * @param {string} name
+ * @param {Object} config
+ * @param {{id?:string, note?:string}} [extra]
+ */
+export async function saveFromConfig(name, config, extra = {}) {
+  const base = extra.id ? getProfile(extra.id) : undefined;
+  return saveProfile({
+    id: base ? base.id : extra.id || uid(),
+    name: name || (base ? base.name : 'Unnamed Operator'),
+    config: { ...DEFAULT_CONFIG, ...config },
+    note: extra.note || (base ? base.note : ''),
+    createdAt: base ? base.createdAt : nowIso(),
+  });
+}
+
+export async function clearProfiles() {
+  cache.clear();
+  if (storeMode === 'indexeddb' && db) {
+    try {
+      await idbClear(STORE_PROFILES);
+    } catch (err) {
+      console.warn('[state] idb clear failed', err);
+    }
+  }
+  if (lsAvailable()) writeJson(LS_PROFILES, []);
+  emit('profiles:cleared');
+  return true;
+}
+
+/* ── import / export ────────────────────────────────────────────────────── */
+
+/** @returns {string} pretty JSON of a single profile (or the whole store). */
+export function exportProfile(id) {
+  const target = getProfile(id);
+  if (!target) return '';
+  return JSON.stringify(target, null, 2);
+}
+
+export function exportAllProfiles() {
+  return JSON.stringify(
+    { kind: 'sovereign.vault', version: 1, exportedAt: nowIso(), profiles: listProfiles() },
+    null,
+    2
+  );
+}
+
+/**
+ * Accept a single profile object, an array of profiles, or a full vault export
+ * envelope. Invalid entries are skipped rather than throwing.
+ * @param {string} text
+ * @returns {Promise<{added:number, skipped:number, names:string[]}>}
+ */
+export async function importProfiles(text) {
+  const result = { added: 0, skipped: 0, names: [] };
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text || '').trim());
+  } catch (err) {
+    throw new Error('not valid JSON');
+  }
+
+  let rows = [];
+  if (Array.isArray(parsed)) rows = parsed;
+  else if (parsed && Array.isArray(parsed.profiles)) rows = parsed.profiles;
+  else if (parsed && typeof parsed === 'object') rows = [parsed];
+  else throw new Error('expected an object or array of profiles');
+
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') {
+      result.skipped += 1;
+      continue;
+    }
+    const record = normalizeProfile({ ...row, id: uid(), seed: false });
+    if (!record.name) {
+      result.skipped += 1;
+      continue;
+    }
+    await saveProfile({ ...record, createdAt: nowIso() });
+    result.added += 1;
+    result.names.push(record.name);
+  }
+  if (result.added > 0) emit('profiles:imported', result);
+  return result;
+}
+
+/* ── preferences (theme, history, active profile) ───────────────────────── */
+
+export function getPref(key, fallback = null) {
+  return Object.prototype.hasOwnProperty.call(prefs, key) ? prefs[key] : fallback;
+}
+
+export async function setPref(key, value) {
+  prefs[key] = value;
+  if (storeMode === 'indexeddb' && db) {
+    try {
+      await idbPut(STORE_PREFS, { key, value });
+    } catch (err) {
+      console.warn('[state] idb pref failed', err);
+    }
+  }
+  if (lsAvailable()) writeJson(LS_PREFS, prefs);
+  emit('pref:changed', { key, value });
+  return value;
+}
+
+export function allPrefs() {
+  return { ...prefs };
+}
+
+/** Theme with the violet guarantee: invalid values fall back to violet. */
+export function getTheme() {
+  const stored = getPref('theme', null);
+  return THEMES.includes(stored) ? stored : DEFAULT_THEME;
+}
+
+export function setTheme(name) {
+  const next = THEMES.includes(name) ? name : DEFAULT_THEME;
+  return setPref('theme', next).then(() => next);
+}
+
+/* ── command history (terminal) ─────────────────────────────────────────── */
+
+export function getHistory() {
+  const rows = getPref('history', []);
+  return Array.isArray(rows) ? rows.slice(-80) : [];
+}
+
+export function pushHistory(entry) {
+  const line = String(entry || '').trim();
+  if (!line) return getHistory();
+  const rows = getHistory();
+  if (rows[rows.length - 1] !== line) rows.push(line);
+  const trimmed = rows.slice(-80);
+  setPref('history', trimmed);
+  return trimmed;
+}
+
+/* ── seed data (offline mock framework) ─────────────────────────────────── */
+
+/**
+ * Demo profiles so the Gallery and Vault are never dead on first launch.
+ * Every seed is flagged `seed:true` and can be purged like any other record.
+ * @returns {Object[]}
+ */
+export function seedProfiles() {
+  const t = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+  return [
+    {
+      name: 'Halcyon Vex',
+      config: {
+        headBlend: 6,
+        blendMix: 71,
+        hairOverlay: 5,
+        skin: 3,
+        features: 7,
+        clothingTier: 4,
+        archetype: 'netrunner',
+        district: 'spire undercroft',
+        voice: 'synthetic',
+      },
+      createdAt: t(2880),
+      updatedAt: t(96),
+      seed: true,
+      note: 'Courier with a modified deck. Runs cold, answers in fragments.',
+    },
+    {
+      name: 'Mira Solene',
+      config: {
+        headBlend: 2,
+        blendMix: 38,
+        hairOverlay: 9,
+        skin: 7,
+        features: 4,
+        clothingTier: 5,
+        archetype: 'broker',
+        district: 'glass harbour',
+        voice: 'warm',
+      },
+      createdAt: t(1440),
+      updatedAt: t(320),
+      seed: true,
+      note: 'Fixes contracts, never fires first. Keeps four ledgers in her head.',
+    },
+    {
+      name: 'Docket',
+      config: {
+        headBlend: 8,
+        blendMix: 22,
+        hairOverlay: 1,
+        skin: 1,
+        features: 11,
+        clothingTier: 1,
+        archetype: 'enforcer',
+        district: 'k-9 yards',
+        voice: 'gravel',
+      },
+      createdAt: t(720),
+      updatedAt: t(600),
+      seed: true,
+      note: 'Bruise-coloured jacket, three teeth missing, extremely polite.',
+    },
+    {
+      name: 'Ash Nine',
+      config: {
+        headBlend: 0,
+        blendMix: 88,
+        hairOverlay: 11,
+        skin: 9,
+        features: 0,
+        clothingTier: 3,
+        archetype: 'runner',
+        district: 'orbital fringe',
+        voice: 'whisper',
+      },
+      createdAt: t(300),
+      updatedAt: t(45),
+      seed: true,
+      note: 'No records before eighteen months ago. That is the record.',
+    },
+  ];
+}
+
+/**
+ * Populate the store with the seed set if it is currently empty.
+ * @returns {Promise<number>} number of records written
+ */
+export async function ensureSeed() {
+  if (cache.size > 0) return 0;
+  const rows = seedProfiles();
+  for (const row of rows) {
+    await saveProfile(row);
+  }
+  emit('store:seeded', { count: rows.length });
+  return rows.length;
+}
+
+/* ── diagnostics ────────────────────────────────────────────────────────── */
+
+export function stats() {
+  const all = listProfiles();
+  const active = getProfile(getPref('activeProfile', ''));
+  return {
+    mode: storeMode,
+    profiles: all.length,
+    seeds: all.filter((p) => p.seed).length,
+    deployed: all.filter((p) => p.deployedAt).length,
+    active: active ? active.name : null,
+    theme: getTheme(),
+    bytes: JSON.stringify(all).length,
+  };
+}

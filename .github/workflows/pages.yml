@@ -20,6 +20,20 @@ jobs:
     steps:
       - name: Check out public deployment artifact
         uses: actions/checkout@v4
+      - name: Download and verify COPS installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p cops/downloads
+          while read -r expected filename; do
+            [[ -n "$expected" && -n "$filename" ]] || continue
+            url="https://github.com/${GITHUB_REPOSITORY}/releases/download/cops-v3.0.0/${filename}"
+            output="cops/downloads/${filename}"
+            curl --fail --location --retry 3 --silent --show-error "$url" --output "$output"
+            printf '%s  %s\n' "$expected" "$output" | sha256sum --check -
+          done < cops/SHA256SUMS
+          cp cops/SHA256SUMS cops/downloads/SHA256SUMS
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static artifact

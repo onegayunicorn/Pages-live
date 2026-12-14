@@ -8,6 +8,7 @@ const REQUIRED_FILES = ['index.html', 'claim.json', 'verify.html'];
 const PORTAL_FILES = ['portal/favicon.svg', 'portal/site.webmanifest'];
 const OPTIONAL_FILES = ['bridge.jpg', 'bridge.png'];
 const SOVEREIGN_SITE = 'sovereign-site';
+const STATIC_DIRECTORIES = ['simulations'];
 
 async function exists(file) {
   try {
@@ -41,7 +42,16 @@ await cp(path.join(ROOT, 'cops'), path.join(OUT, 'cops'), { recursive: true });
 if (!(await exists(`${SOVEREIGN_SITE}/index.html`))) throw new Error(`Required Sovereign site is missing: ${SOVEREIGN_SITE}/index.html`);
 await cp(path.join(ROOT, SOVEREIGN_SITE), path.join(OUT, 'sovereign-terminals'), { recursive: true });
 
+for (const directory of STATIC_DIRECTORIES) {
+  try {
+    if (!(await stat(path.join(ROOT, directory))).isDirectory()) throw new Error();
+  } catch {
+    throw new Error(`Required static directory is missing: ${directory}`);
+  }
+  await cp(path.join(ROOT, directory), path.join(OUT, directory), { recursive: true });
+}
+
 await writeFile(path.join(OUT, '.nojekyll'), '');
 console.log(`Pages artifact built at ${OUT}`);
-console.log(`Included root portal, claim/verifier, ${PORTAL_FILES.length} portal assets, COPS microsite, and Sovereign Terminals at /sovereign-terminals/${bridgeCount ? `, ${bridgeCount} bridge image(s)` : ''}.`);
+console.log(`Included root portal, claim/verifier, ${PORTAL_FILES.length} portal assets, COPS microsite, simulations, and Sovereign Terminals at /sovereign-terminals/${bridgeCount ? `, ${bridgeCount} bridge image(s)` : ''}.`);
 if (!bridgeCount) console.warn('No bridge.jpg/bridge.png found; the current claim cannot verify an image until one is published.');

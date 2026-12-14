@@ -15,6 +15,8 @@ GitHub Pages serves static files only. It cannot run the Node API, Docker, or pe
 ├── claim.json                     # source + final artifact digests
 ├── verify.html                    # verifier for the public bridge bundle
 ├── portal/                        # favicon + web app manifest
+├── simulations/                   # browser-native Plate Laboratory
+├── services/oscillator/           # optional local WAV/model service
 ├── sandbox/
 │   ├── server.mjs                 # authenticated Docker-backed API + static server
 │   ├── docker-engine.mjs          # Docker Engine client over a Unix socket
@@ -37,6 +39,7 @@ Node.js 20 or newer; no npm runtime dependencies are required.
 ```sh
 npm run check          # tests, static checks, and static Pages build
 npm run bridge:build   # regenerate bridge.jpg and claim.json from source artwork
+python3 tests/oscillator.test.py -v  # optional oscillator service tests
 ```
 
 The checks use a fake Docker Engine and a local Unix-socket protocol fixture. They do **not** establish that a real Docker daemon accepts the requests or enforces isolation/resource limits. See [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
@@ -70,6 +73,8 @@ See [`sandbox/README.md`](sandbox/README.md), [`docs/DEPLOYMENT.md`](docs/DEPLOY
 The Pages workflow validates and builds the portal, COPS microsite, and the Sovereign Terminals static bundle, then deploys `dist/` on pushes to `main`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**. The API image workflow can publish a container image to GHCR, but does not deploy or start the API service.
 
 The public Sovereign Terminals site is served at [`/sovereign-terminals/`](https://onegayunicorn.github.io/Pages-live/sovereign-terminals/). Its source remains maintained in the private [`sovereign-terminals`](https://github.com/onegayunicorn/sovereign-terminals) repository; this repository contains the static Pages publication bundle only.
+
+The browser-native [`Plate Laboratory`](simulations/plate-laboratory.html) is served at [`/simulations/plate-laboratory.html`](https://onegayunicorn.github.io/Pages-live/simulations/plate-laboratory.html). It runs without the Python service and provides plate modes, quantum probability, Web Audio/WAV export, analysis, and portable settings. The optional oscillator service is documented in [`services/oscillator/README.md`](services/oscillator/README.md); GitHub Pages does not run it.
 
 The portal's Hosting tab can publish its self-contained page to another Pages repository. The checked-in verifier and bridge image form a hash-checked bundle; a matching SHA-256 confirms byte integrity, **not authorship or identity**. The image/claim is unsigned. The offline Bridge builder sets `chain` to `unavailable`; the browser Bridge tool's optional audit reference is user-supplied and is not verified against the API.
 

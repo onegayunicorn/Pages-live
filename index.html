@@ -26,6 +26,7 @@ a.pill{text-decoration:none}
 .tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font-family:var(--m);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;padding:7px 13px;cursor:pointer}
 .tab.on{color:var(--cy);border-bottom-color:var(--cy);background:linear-gradient(180deg,transparent,rgba(34,211,238,.07))}
+.simlink{color:var(--amber);text-decoration:none;display:inline-flex;align-items:center}
 .g3{display:grid;grid-template-columns:236px minmax(0,1fr) 258px;gap:10px;align-items:start}
 .g2{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:10px;align-items:start}
 @media(max-width:1240px){.g3,.g2{grid-template-columns:1fr}}
@@ -185,6 +186,7 @@ td{padding:6px 5px;border-bottom:1px solid rgba(26,36,49,.55);font-size:11px;col
   <button class="tab" data-tab="source">Source</button>
   <button class="tab on" data-tab="hosting">Hosting</button>
   <button class="tab" data-tab="bridge">Bridge</button>
+  <a class="tab simlink" href="./simulations/plate-laboratory.html" target="_blank" rel="noopener">Simulation Lab ↗</a>
 </div>
 
 <div class="tabpane" data-pane="ops" hidden="">

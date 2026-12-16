@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Universal Folder Dashboard — Standalone</title>
+<style>
+  :root {
+    --bg:#0a0e14; --panel:#111722; --raised:#182130; --border:#24344a;
+    --text:#d6e2f0; --muted:#7d93ad; --accent:#22d3ee;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI",system-ui,sans-serif; }
+  header { padding:1rem 1.2rem; border-bottom:1px solid var(--border);
+    display:flex; flex-wrap:wrap; gap:.8rem; align-items:center; justify-content:space-between; }
+  h1 { font-size:1.05rem; margin:0; }
+  .sub { color:var(--muted); font-size:.75rem; margin:.15rem 0 0; }
+  .btn { background:#0e7490; color:#eaf8fb; border:1px solid var(--accent);
+    border-radius:6px; padding:.45rem .9rem; cursor:pointer; font-size:.85rem; }
+  .btn:hover { background:var(--accent); color:#04222b; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; padding:.9rem 1.2rem; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:.7rem .9rem; }
+  .card-label { display:block; font-size:.7rem; text-transform:uppercase; color:var(--muted); }
+  .card-value { font-size:1.1rem; color:var(--accent); font-weight:600; }
+  .layout { display:grid; grid-template-columns:340px 1fr; gap:1rem; padding:0 1.2rem 1.2rem; height:calc(100vh - 210px); }
+  aside, section { background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:auto; }
+  aside { padding:.6rem; }
+  .tree, .tree ul { list-style:none; margin:0; padding-left:1rem; }
+  .node { display:flex; gap:.45rem; padding:.28rem .4rem; border-radius:5px; cursor:pointer; font-size:.85rem; }
+  .node:hover { background:var(--raised); }
+  .meta { margin-left:auto; color:var(--muted); font-size:.7rem; }
+  section { padding:1rem; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:.82rem; background:var(--raised); padding:.8rem; border-radius:6px; }
+  img { max-width:100%; border-radius:6px; }
+  .muted { color:var(--muted); }
+  @media (max-width:600px) {
+    .layout { grid-template-columns:1fr; height:auto; }
+    .stats { grid-template-columns:repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>▣ Universal Folder Dashboard <span class="muted">(standalone, zero-server)</span></h1>
+    <p class="sub" id="state-line">No folder loaded</p>
+  </div>
+  <div>
+    <button class="btn" id="pick-folder">Open local folder</button>
+    <button class="btn" id="pick-manifest">Load manifest.json</button>
+    <input type="file" id="manifest-input" accept="application/json,.json" hidden />
+  </div>
+</header>
+
+<div class="stats">
+  <div class="card"><span class="card-label">Items</span><span class="card-value" id="s-items">–</span></div>
+  <div class="card"><span class="card-label">Folders</span><span class="card-value" id="s-folders">–</span></div>
+  <div class="card"><span class="card-label">Total size</span><span class="card-value" id="s-size">–</span></div>
+  <div class="card"><span class="card-label">Latest change</span><span class="card-value" id="s-mtime">–</span></div>
+</div>
+
+<div class="layout">
+  <aside><ul class="tree" id="tree"></ul></aside>
+  <section id="preview"><p class="muted">Select a text file to preview (first 5 KB).</p></section>
+</aside>
+
+<script>
+"use strict";
+
+const TEXT_EXTS = new Set(["txt","md","json","js","ts","css","html","htm","py","sh","yaml","yml","xml","csv","log"]);
+const IMG_EXTS  = new Set(["png","jpg","jpeg","gif","svg","webp","bmp"]);
+const MAX_PREVIEW = 5 * 1024;
+
+/* ---------------------------------------------------------- formatters */
+function bytesToHuman(bytes) {
+  if (!bytes) return "0 B";
+  const u = ["B","KB","MB","GB"];
+  const i = Math.min(Math.floor(Math.log(bytes)/Math.log(1024)), u.length-1);
+  return `${(bytes/1024**i).toFixed(i?1:0)} ${u[i]}`;
+}
+function formatDate(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  if (Number.isNaN(d)) return "—";
+  const p = n => String(n).padStart(2,"0");
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const ext = name => (name.split(".").pop() || "").toLowerCase();
+
+/* --------------------------------------------- File System Access mode */
+let rootHandle = null;
+
+document.getElementById("pick-folder").addEventListener("click", async () => {
+  if (!window.showDirectoryPicker) {
+    document.getElementById("state-line").textContent =
+      "This browser lacks the File System Access API (try Chrome/Edge); use manifest.json instead.";
+    return;
+  }
+  rootHandle = await window.showDirectoryPicker({ mode: "read" });
+  document.getElementById("state-line").textContent = `Folder: ${rootHandle.name}`;
+  const entries = await walk(rootHandle, "");
+  render(entries, { mode: "fs" });
+});
+
+async function walk(dirHandle, rel, out = []) {
+  for await (const entry of dirHandle.values()) {
+    const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.kind === "directory") {
+      out.push({ name: entry.name, path: childRel, type: "dir", handle: entry });
+      await walk(entry, childRel, out);
+    } else {
+      const file = await entry.getFile();
+      out.push({ name: entry.name, path: childRel, type: "file",
+        size: file.size, modified: file.lastModified, handle: entry });
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------ manifest mode */
+document.getElementById("pick-manifest").addEventListener("click", () =>
+  document.getElementById("manifest-input").click());
+
+document.getElementById("manifest-input").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const data = JSON.parse(await file.text());
+  document.getElementById("state-line").textContent =
+    `Manifest: ${file.name} (root: ${data.root || "unknown"})`;
+  render(data.entries || [], { mode: "manifest", stats: data.stats });
+});
+
+/* ---------------------------------------------------------------- render */
+function render(entries, { mode, stats }) {
+  // Sort: folders first, case-insensitive alphabetical.
+  entries.sort((a, b) => a.type === b.type
+    ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    : a.type === "dir" ? -1 : 1);
+
+  let files = 0, folders = 0, total = 0, latest = 0;
+  for (const e of entries) {
+    if (e.type === "dir") folders++;
+    else { files++; total += e.size || 0; latest = Math.max(latest, e.modified || 0); }
+  }
+  document.getElementById("s-items").textContent = files + folders;
+  document.getElementById("s-folders").textContent =
+    stats ? stats.folderCount : folders;
+  document.getElementById("s-size").textContent =
+    stats ? stats.totalSizeHuman : bytesToHuman(total);
+  document.getElementById("s-mtime").textContent =
+    stats ? stats.latestModifiedHuman : formatDate(latest);
+
+  const ul = document.getElementById("tree");
+  ul.innerHTML = "";
+  // Build nested map: path segments.
+  const root = { children: [], type: "dir" };
+  for (const e of entries) {
+    const parts = e.path.split("/");
+    let node = root;
+    let acc = "";
+    for (let i = 0; i < parts.length; i++) {
+      acc = acc ? `${acc}/${parts[i]}` : parts[i];
+      const isLeaf = i === parts.length - 1;
+      let child = node.children.find(c => c.name === parts[i]);
+      if (!child) {
+        child = { name: parts[i], path: acc, type: isLeaf ? e.type : "dir", children: [] };
+        node.children.push(child);
+      }
+      if (isLeaf) Object.assign(child, e);
+      node = child;
+    }
+  }
+  sortNode(root);
+  renderNode(root, ul, mode);
+}
+
+function sortNode(node) {
+  node.children.sort((a, b) => a.type === b.type
+    ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    : a.type === "dir" ? -1 : 1);
+  node.children.forEach(sortNode);
+}
+
+function renderNode(node, ul, mode) {
+  for (const child of node.children) {
+    const li = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "node";
+    if (child.type === "dir") {
+      row.innerHTML = `<span>▸</span><span>📁</span><span>${child.name}</span>`;
+      const childUl = document.createElement("ul");
+      childUl.style.display = "none";
+      row.addEventListener("click", () => {
+        const open = childUl.style.display === "block";
+        childUl.style.display = open ? "none" : "block";
+        row.firstChild.textContent = open ? "▸" : "▾";
+      });
+      li.append(row, childUl);
+      renderNode(child, childUl, mode);
+    } else {
+      row.innerHTML = `<span></span><span>•</span><span>${child.name}</span>`;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = bytesToHuman(child.size || 0);
+      row.appendChild(meta);
+      row.addEventListener("click", () => preview(child, mode));
+      li.appendChild(row);
+    }
+    ul.appendChild(li);
+  }
+}
+
+async function preview(entry, mode) {
+  const pane = document.getElementById("preview");
+  pane.innerHTML = `<p class="muted">${entry.path} · ${bytesToHuman(entry.size || 0)} · ${formatDate(entry.modified)}</p>`;
+  if (mode === "manifest" || !entry.handle) {
+    pane.insertAdjacentHTML("beforeend",
+      "<p class='muted'>Manifest mode lists metadata only; open the real folder for file contents.</p>");
+    return;
+  }
+  const extName = ext(entry.name);
+  if (IMG_EXTS.has(extName)) {
+    const file = await entry.handle.getFile();
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(file);
+    pane.appendChild(img);
+  } else if (TEXT_EXTS.has(extName)) {
+    const file = await entry.handle.getFile();
+    const text = (await file.text()).slice(0, MAX_PREVIEW);
+    const pre = document.createElement("pre");
+    pre.textContent = text;
+    pane.appendChild(pre);
+  } else {
+    pane.insertAdjacentHTML("beforeend", "<p class='muted'>Binary / unsupported preview.</p>");
+  }
+}
+</script>
+</body>
+</html>
